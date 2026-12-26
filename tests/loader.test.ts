@@ -1,5 +1,4 @@
-/** The demo's update mode against what the KP3+'s own code answered in an emulator (vectors/loader.json, made by jtx-studio's
- *  lab/kp3plus/loader/emu_loader.py), and the messages. */
+/** The demo's update mode against what the KP3+'s own code answered in an emulator (vectors/loader.json), and the messages. */
 import { describe, expect, it } from "vitest";
 import { toHex } from "../src/bytes.js";
 import { DemoLoader, demoStock } from "../src/demo.js";
@@ -41,6 +40,7 @@ describe("messages", () => {
   it("only commands 0, 2, 4 and 6 can be made", () => {
     const all = [L.areYouThere(), L.whichVersion(), L.start(), ...Array.from({ length: L.BLOCKS }, (_, n) => L.blockHeader(n))];
     expect(new Set(all.map((m) => m[6]))).toEqual(new Set([0, 2, 4, 6]));
+    expect([...L.start()]).toEqual([...L.HEAD, 4, 1, 0, 0x41, 4, 0xf7]); // 8-bit data, blocks of 1,024, 1.04 with 0x40
     expect([...L.blockHeader(255)]).toEqual([...L.HEAD, 6, 1, 127]);
     for (const n of [-1, 256, 1.5, NaN]) expect(() => L.blockHeader(n)).toThrow();
   });

@@ -88,7 +88,11 @@ def journey(page, tag):
     page.wait_for_selector('#again', timeout=20000)
     check("won't start normally" in text(page, '#send-state'), 'a break half-way says what it left behind')
     look(page, f'{tag}-broken')
+    check('Pull the power adapter' in text(page, '#send-state'), 'and that the way on is the power adapter')
     page.click('#again')
+    page.click('#p-off')
+    page.wait_for_selector('#p-deaf')
+    page.click('#p-pull')
     page.click('#p-ipl')
     for way, want in (('practice', 'without kpand0ra'), ('install', 'kpand0ra M1 answers')):
         if way == 'install':

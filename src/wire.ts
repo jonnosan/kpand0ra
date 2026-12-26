@@ -41,6 +41,17 @@ export interface UsbLike {
 }
 export const VENDOR = 0x0944, PRODUCT = 0x1001;
 const ENDPOINT = 2, PACKET = 64;
+/** The unit takes a message at once or not at all: when it has stopped taking them, a transfer would wait for ever. */
+export const SEND_MS = 5_000;
+const within = async <T,>(p: Promise<T>, ms: number): Promise<T | null> => {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  p.catch(() => undefined); // when the time is up first, closing makes this one fail with nobody listening
+  try {
+    return await Promise.race([p, new Promise<null>((ok) => (t = setTimeout(() => ok(null), ms)))]);
+  } finally {
+    clearTimeout(t);
+  }
+};
 export const usbOf = (nav: unknown = globalThis.navigator): UsbLike | null => (nav as { usb?: UsbLike } | undefined)?.usb ?? null;
 
 /** Asks the owner to pick the unit (only on a click). null: nothing was picked. */
@@ -59,11 +70,11 @@ export async function openUsb(usb: UsbLike): Promise<Wire | null> {
     await d.claimInterface(0);
   } catch (e) {
     await d.close().catch(() => undefined);
-    throw new WireError(`The KP3+ is there, but this computer won't let the page use it. On Windows it needs the WinUSB driver (step 2 on this page). Close KORG's updater too, if it is open. (${(e as Error).message})`);
+    throw new WireError(`The KP3+ is there, but this computer won't let the page use it. Close KORG's updater, and other tabs with this page. On Windows it needs the WinUSB driver (part 2 above). (${(e as Error).message})`);
   }
   return webUsbWire(d);
 }
-export function webUsbWire(d: UsbDeviceLike): Wire {
+export function webUsbWire(d: UsbDeviceLike, sendMs = SEND_MS): Wire {
   let shut = false;
   const open = () => {
     if (shut) throw new WireError("The connection is closed.");
@@ -71,23 +82,16 @@ export function webUsbWire(d: UsbDeviceLike): Wire {
   return {
     async send(bytes) {
       open();
-      const r = await d.transferOut(ENDPOINT, new Uint8Array(bytes)).catch((e: Error) => { throw new WireError(`The USB connection broke off. (${e.message})`); });
+      const r = await within(d.transferOut(ENDPOINT, new Uint8Array(bytes)).catch((e: Error) => { throw new WireError(`The USB connection broke off. (${e.message})`); }), sendMs);
+      if (!r) throw new WireError("The unit has stopped taking messages.");
       if ((r.status ?? "ok") !== "ok" || r.bytesWritten !== bytes.length) throw new WireError("The unit didn't take all of a message.");
     },
     async receive(ms) {
       open();
-      let t: ReturnType<typeof setTimeout> | undefined;
-      const late = new Promise<null>((ok) => (t = setTimeout(() => ok(null), ms)));
-      const r = d.transferIn(ENDPOINT, PACKET).catch((e: Error) => { throw new WireError(`The USB connection broke off. (${e.message})`); });
-      r.catch(() => undefined); // when the time is up first, closing makes this one fail with nobody listening
-      try {
-        const got = await Promise.race([r, late]);
-        if (!got) return null;
-        if ((got.status ?? "ok") !== "ok" || !got.data) throw new WireError("An answer arrived damaged.");
-        return new Uint8Array(got.data.buffer, got.data.byteOffset, got.data.byteLength).slice();
-      } finally {
-        clearTimeout(t);
-      }
+      const got = await within(d.transferIn(ENDPOINT, PACKET).catch((e: Error) => { throw new WireError(`The USB connection broke off. (${e.message})`); }), ms);
+      if (!got) return null;
+      if ((got.status ?? "ok") !== "ok" || !got.data) throw new WireError("An answer arrived damaged.");
+      return new Uint8Array(got.data.buffer, got.data.byteOffset, got.data.byteLength).slice();
     },
     async close() {
       if (shut) return;

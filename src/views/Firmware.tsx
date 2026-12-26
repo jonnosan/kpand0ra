@@ -2,6 +2,7 @@
 import { useState } from "preact/hooks";
 import { PortPicker } from "../../kit/src/view/PortPicker.js";
 import { FIRST_WRITTEN } from "../loader.js";
+import { RESTART } from "../flasher.js";
 import type { Trouble } from "../demo.js";
 import type { Model, Step, Way } from "../model.js";
 import { Out, Troubles, Untested } from "./bits.js";
@@ -19,12 +20,13 @@ const Lamp = ({ text }: { text: string }) => <div class="disp" role="img" aria-l
 function DemoBox({ app }: { app: Model }) {
   const d = app.demo;
   if (!d) return null;
-  const power = (p: "off" | "normal" | "update", id: string, text: string) => <button class={`btn small ${d.power === p ? "lit" : ""}`} id={id} aria-pressed={d.power === p} disabled={app.busy} onClick={() => void d.switchTo(p)}>{text}</button>;
+  const power = (p: "off" | "normal" | "update", id: string, text: string) => <button class={`btn small ${d.power === p ? "lit" : ""}`} id={id} aria-pressed={d.power === p} disabled={app.busy} onClick={() => void d.press(p)}>{text}</button>;
   const next: readonly [Trouble, string][] = [["none", "goes well"], ["unfound", "isn't found by the computer"], ["breaks", "breaks off at block 120"], ["refuses", "refuses block 31"]];
   return (
     <div class="card demo" id="demo-box">
       <h2>The demo unit <span class="mute">stands in for your KP3+. Its files are made up.</span></h2>
-      <div class="row"><Lamp text={d.display} />{power("off", "p-off", "Off")}{power("normal", "p-on", "On")}{power("update", "p-ipl", "On, holding SAMPLING + C + D")}</div>
+      <div class="row"><Lamp text={d.display} />{power("off", "p-off", "Off")}{power("normal", "p-on", "On")}{power("update", "p-ipl", "On, holding SAMPLING + C + D")}<button class="btn small" id="p-pull" disabled={app.busy} onClick={() => void d.switchTo("off")}>Pull out the adapter</button></div>
+      {d.ignored && <p class="bad" id="p-deaf" role="status">Nothing happens. In update mode the Power button stops working once the page has spoken to the unit: pull out the adapter.</p>}
       <label class="row">What happens next: it <select id="trouble" value={d.trouble} disabled={app.busy} onChange={(e) => ((d.trouble = e.currentTarget.value as Trouble), app.tell())}>{next.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
     </div>
   );
@@ -38,7 +40,7 @@ function Choose({ app }: { app: Model }) {
       <table><tbody>
         <tr><td>For</td><td>The KP3+ with firmware <b>1.04</b>. Not the KP3 or other KAOSS PADs. To see the version: hold TAP/RANGE and SAMPLING while you switch it on.</td></tr>
         <tr><td>You need</td><td>its power adapter, a USB lead, and this computer with Chrome or Edge. About 15 minutes the first time.</td></tr>
-        <tr><td>Risk</td><td>If sending breaks off, the unit won't start until it is sent again. This page never changes the part that holds the update mode, so you should always be able to try again. At your own risk.</td></tr>
+        <tr><td>Risk</td><td>If sending breaks off, the unit won't start until a firmware is sent whole. This page never changes the part that holds the update mode, so you should always be able to try again. At your own risk.</td></tr>
       </tbody></table>
     </>
   );
@@ -46,8 +48,9 @@ function Choose({ app }: { app: Model }) {
 const Save = ({ app }: { app: Model }) => (
   <>
     <h2>Save what is yours</h2>
-    <p>The update writes the firmware only. We haven't yet checked on a unit that your PROGRAM MEMORY settings and samples come through it.</p>
-    <p>With an SD card in the unit: open the SD CARD menu with SHIFT, and save <b>ALL</b>. Then take the card out.</p>
+    <p><b>Samples in the unit are lost whenever it is switched off</b>, and you will have to switch it off. We haven't yet checked on a unit that your PROGRAM MEMORY settings come through an update either.</p>
+    <p>To save everything, with an SD card in the unit:</p>
+    <ol><li>Hold SHIFT and press PROGRAM MEMORY 3 (SAVE).</li><li>Turn the PROGRAM/BPM knob to <b>ALL</b>, and press it.</li><li>Choose a file number with the knob, and press it.</li><li>Choose <b>YES</b>, and press it. Wait for <b>End</b> on the display.</li><li>Take the card out.</li></ol>
     <label class="opt"><input type="checkbox" id="saved" checked={app.saved} onChange={(e) => app.tick(e.currentTarget.checked)} /> I've saved it, or there is nothing I want to keep</label>
   </>
 );
@@ -88,13 +91,14 @@ function Mode({ app }: { app: Model }) {
       <Lamp text="IPL" />
       <details open={all} onToggle={(e) => setAll(e.currentTarget.open)}>
         <summary><h3>2. Windows, the first time only</h3></summary>
-        <p>Windows needs a driver for this mode. Leave the unit on, showing IPL.</p>
-        <ol><li>Get <Out href={ZADIG}>Zadig</Out> (free) and open it. Options &gt; <b>List All Devices</b>.</li><li>Choose the device whose USB ID is <b>0944 1001</b>. <b>If you don't see exactly that number, stop</b>: another device would lose its driver.</li><li>Choose <b>WinUSB</b> as the new driver, then Install Driver (or Replace Driver).</li></ol>
-        <p class="mute">KORG's own updater can't use the unit on this computer until you take that driver off again: Device Manager, right-click the device, Uninstall device, and tick the box that deletes the driver. Your KP3+ in normal use isn't touched by it.</p>
+        <p>Windows needs a driver for this mode, and will ask for an administrator's OK. Leave the unit on, showing IPL.</p>
+        <ol><li>Get <Out href={ZADIG}>Zadig</Out> (free) and open it. Look for <b>KP3+ Version up mode</b> in its list. Only if it isn't there: Options &gt; <b>List All Devices</b>.</li><li>Choose it, and check that its USB ID is <b>0944 1001</b>. <b>If you don't see exactly that number, stop</b>: another device would lose its driver.</li><li>Choose <b>WinUSB</b> as the new driver, then Install Driver (or Replace Driver).</li></ol>
+        <p class="mute">KORG's own updater can't use the unit on this computer until you take that driver off again: with the unit connected and showing IPL, open Device Manager, right-click KP3+ Version up mode, Uninstall device, and tick the box that deletes the driver. Your KP3+ in normal use isn't touched by it.</p>
       </details>
       {!windows && <p class="mute">On a Mac no driver should be needed.</p>}
       <h3>3. Find it</h3>
       <div class="row"><button class="btn main" id="find" disabled={app.busy || (!app.demo && !app.canUsb)} onClick={() => void app.find()}>{u.is === "looking" ? "Looking…" : "Find my KP3+…"}</button>
+        <span class="mute">Your browser lists it as KP3+ Version up mode.</span>
         <span role="status" id="found" class={u.is === "ready" ? "good" : u.is === "bad" ? "bad" : ""}>{u.is === "ready" ? `✓ A KP3+ in update mode, firmware ${u.version}` : u.is === "bad" ? u.why : ""}</span></div>
       {!app.demo && !app.canUsb && <p class="bad">This browser can't do it. Use Chrome or Edge on a computer.</p>}
     </>
@@ -112,7 +116,7 @@ function Send({ app }: { app: Model }) {
         {(s.is === "none" || s.is === "running") && <button class="btn main" id="send" disabled={app.busy || app.usb.is !== "ready"} onClick={() => void app.sendIt()}>{s.is === "running" ? "Sending…" : `Send ${what}`}</button>}
         {s.is === "running" && !app.stopping && <button class="btn" id="stop" onClick={() => app.stop(null)}>Stop…</button>}
       </div>
-      {s.is === "running" && app.stopping && <div class="warn" id="sure"><p>{s.confirmed < FIRST_WRITTEN ? "Nothing has been changed yet." : "If you stop now, the unit won't start until a firmware is sent whole."}</p>
+      {s.is === "running" && app.stopping && <div class="warn" id="sure"><p>{s.confirmed < FIRST_WRITTEN && app.unhurt ? "Nothing has been changed yet." : "If you stop now, the unit won't start until a firmware is sent whole."}</p>
         <div class="row"><button class="btn main" id="keep" onClick={() => app.stop(false)}>Keep going</button><button class="btn" id="stop-sure" onClick={() => app.stop(true)}>Stop it</button></div></div>}
       <progress max={256} value={done} aria-label="Blocks confirmed" />
       <div role="status" id="send-state">
@@ -120,7 +124,7 @@ function Send({ app }: { app: Model }) {
         {s.is === "running" && <p>Block {s.confirmed} of 256 confirmed</p>}
         {s.is === "done" && <p class="good">✓ All 256 blocks confirmed. The display should show <b>End</b>.</p>}
         {s.is === "failed" && <><p class="bad">{s.why} {s.confirmed > 0 && `${s.confirmed} of 256 blocks were confirmed.`}</p>
-          <p>{s.written ? "The unit won't start normally now, but its update mode is untouched. " : "Nothing in the unit was changed. "}Switch it off, enter update mode again, and send from the start.</p>
+          <p>{app.unhurt ? "Nothing in the unit was changed. " : "The unit won't start normally now, but its update mode is untouched. "}Nothing is being sent any more, so it is safe to go on like this: {RESTART} Then send from the start.</p>
           <button class="btn main" id="again" onClick={() => app.at("mode")}>Back to update mode</button></>}
       </div>
     </>

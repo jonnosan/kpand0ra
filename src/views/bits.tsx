@@ -12,11 +12,12 @@ export const Untested = ({ part }: { part: Part }) => (TRIED[part].unit ? null :
 export const Out = ({ href, children }: { href: string; children: ComponentChildren }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 
 export const TROUBLES: readonly [string, string][] = [
-  ["The display stays dark, or the unit won't start", "Hold SAMPLING and SAMPLE BANK C and D while you switch it on. If it shows IPL, send KORG's 1.04."],
-  ["Err and a digit", "It refused something. Switch it off, enter update mode, and send again from the start."],
-  ["The page can't find it", "Is IPL on the display? Is the lead straight into the computer, without a hub? On Windows: has it got the WinUSB driver? Is KORG's updater closed?"],
-  ["It was found, but doesn't answer", "Something is left over from an update that broke off. Switch it off, and enter update mode again."],
-  ["It works, but doesn't answer the page's questions", "It must be on without any keys held. Its MIDI filter for System Exclusive must be ENA. Both MIDI directions must be connected, or its USB lead. No other program may have the MIDI port."],
+  ["The display stays dark, or the unit won't start", "Pull its power adapter out, wait a few seconds and plug it in. Hold SAMPLING and SAMPLE BANK C and D while you press Power. If it shows IPL, send KORG's 1.04."],
+  ["Err and a digit", "It refused something. Pull the power adapter out, plug it in, enter update mode, and send again from the start."],
+  ["The Power button does nothing", "That is normal in update mode once the page has spoken to it. Unless it is being sent something, pull the power adapter out, wait a few seconds and plug it in."],
+  ["The page can't find it", "Is IPL on the display? Is the lead straight into the computer, without a hub? On Windows: has it got the WinUSB driver? Are KORG's updater and other tabs with this page closed?"],
+  ["It was found, but doesn't answer", "Something is left over from an update that broke off. Pull the power adapter out, plug it in, and enter update mode again."],
+  ["It works, but doesn't answer the page's questions", "It must be on without any keys held. Its MIDI filter SYS.E must be EnA: hold SHIFT and press PROGRAM MEMORY 4 (MIDI FILTER). Both MIDI directions must be connected, or its USB lead. No other program may have the MIDI port."],
   ["It shows no IPL at all", "This page can't help any further: the unit needs service."],
 ];
 export const Troubles = () => (

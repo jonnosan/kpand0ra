@@ -19,6 +19,11 @@ export class DemoLoader {
   /** after the last block it does nothing more until it is switched off; "lost" is a command number it doesn't know */
   dead: false | "end" | "lost" = false;
   private flags = 0;
+  private failed = false;
+  /** Its Power button does nothing while any of its marks is set: only a fresh start and the end of an update clear them (0xDBE, 0xD4C). */
+  get deafToPower() {
+    return this.dead !== "end" && (this.flags !== 0 || this.failed || this.dead === "lost");
+  }
   private count = 0;
   private left = 0;
   private sum = 0;
@@ -44,6 +49,7 @@ export class DemoLoader {
     return m;
   }
   private error(code: number) {
+    this.failed = true;
     this.display = `Err${code.toString(16).toUpperCase()}`;
     return this.say(5, code);
   }
@@ -59,6 +65,7 @@ export class DemoLoader {
       case 2:
         return (a ?? 0) >= 1 ? this.error(4) : b !== 0xf7 ? this.error(3) : this.say(3, this.flash[0x204] ?? 0, this.flash[0x205] ?? 0);
       case 4: {
+        if (a !== 1) return this.error(3); // 7-bit data: the real one takes it; the page never asks for it, so it isn't here
         if (!(this.flags & ASKED)) return this.error(3);
         if ((b ?? 0) >= 1) return this.error(4);
         const has = ((this.flash[0x204] ?? 0) << 8) | (this.flash[0x205] ?? 0);
@@ -150,14 +157,26 @@ export class DemoUnit {
   trouble: Trouble = "none";
   private loader: DemoLoader | null = null;
   private started = true;
+  /** the owner pressed Power and nothing happened */
+  ignored = false;
   /** @param pause ms for a block, so that it can be watched */
   constructor(private readonly recipe: Recipe, private readonly changed: () => void = () => undefined, private readonly pause = 6) {}
 
   get display(): string {
     return this.power === "off" ? "" : this.power === "update" ? (this.loader?.display ?? "") : this.started ? "Mod.9" : "";
   }
+  /** The Power button. Off always works, except in update mode once it has been spoken to. */
+  async press(p: Power) {
+    if (this.loader?.deafToPower) {
+      this.ignored = true;
+      return this.changed();
+    }
+    await this.switchTo(p);
+  }
+  /** By the power adapter, which always works. */
   async switchTo(p: Power) {
     this.power = p;
+    this.ignored = false;
     this.loader = p === "update" ? new DemoLoader(this.flash) : null;
     if (p === "normal") this.started = [this.recipe.stock, this.recipe.result].includes(await sha256(this.flash));
     this.changed();

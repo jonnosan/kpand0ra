@@ -25,7 +25,7 @@ function rig(u: DemoLoader, change: (n: number, m: Uint8Array) => Uint8Array | n
   };
   return { wire, sent };
 }
-const send = async (w: Wire, image: Uint8Array, more = {}) => flash(w, image, { allowed: [await sha256(image)], ...more });
+const send = async (w: Wire, image: Uint8Array, more = {}) => flash(w, image, { allowed: [await sha256(image)], pause: 0, ...more });
 
 describe("sending", () => {
   it("the whole image arrives, in order, with nothing else sent", async () => {
@@ -79,6 +79,21 @@ describe("sending", () => {
         expect(await send(wire, stock())).toMatchObject({ is: "failed", confirmed: Math.max(0, n - 3) });
         expect(sent.length).toBe(n < 3 ? n + 1 : 3 + (n - 2) * 3);
       }
+  });
+  it("the ninth block with its answer lost: the unit has begun to erase, and it is said", async () => {
+    for (const [answers, written] of [[10, false], [11, true]] as const) {
+      const u = new DemoLoader(stock()), { wire } = rig(u, undefined, (i, a) => (i === answers ? null : a));
+      expect(await send(wire, stock())).toMatchObject({ is: "failed", confirmed: answers - 3, written });
+      expect(u.did.length > 0).toBe(written);
+    }
+  });
+  it("waits long enough for the slowest erase, and not for ever", async () => {
+    const waits: number[] = [], { wire } = rig(new DemoLoader(stock())), get = wire.receive;
+    wire.receive = (ms) => (waits.push(ms), get(ms));
+    expect(await send(wire, stock())).toEqual({ is: "done" });
+    expect(Math.min(...waits.slice(0, 3))).toBeGreaterThanOrEqual(1_000);
+    expect(Math.min(...waits.slice(3))).toBeGreaterThanOrEqual(20_000);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(60_000);
   });
   it("stopping", async () => {
     for (const [n, written] of [[3, false], [8, false], [9, true], [200, true]] as const) {

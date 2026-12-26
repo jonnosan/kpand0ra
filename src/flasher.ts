@@ -1,13 +1,17 @@
 /** Sending a firmware to a KP3+ in update mode. One rule: a wrong or missing answer ends it. Nothing is sent twice and nothing is skipped;
- *  the way on is always to switch the unit off, enter update mode again and start from the first block. The caller closes the wire. */
+ *  the way on is always to take the unit's power away, enter update mode again and start from the first block. Its Power button won't do:
+ *  from the first question on, update mode ignores it until the update has ended (the unit's code, 0xDBE). The caller closes the wire. */
 import { sha256 } from "./bytes.js";
 import { areYouThere, blockEnd, blockHeader, BLOCK, BLOCKS, FIRST_WRITTEN, IMAGE, KNOWN, parse, start, versionText, whichVersion, type Answer } from "./loader.js";
 import { WireError, type Wire } from "./wire.js";
 
-const ASK_MS = 3_000;
-/** A block can take an erase of 64 KB with many tries. */
-const BLOCK_MS = 30_000;
-const AGAIN = "Switch the KP3+ off, enter update mode again (the display shows IPL), and look for it again.";
+export const ASK_MS = 3_000;
+/** A block can take an erase of 64 KB with many tries: about 12 s at worst, worked out from the unit's code. */
+export const BLOCK_MS = 30_000;
+/** KORG's own updater waits this long after every answer. */
+const PAUSE_MS = 20;
+export const RESTART = "Pull the power adapter out of the KP3+ (its Power button may do nothing in update mode), wait a few seconds, plug it in, and enter update mode again.";
+const AGAIN = `${RESTART} Then look for it again.`;
 
 export type Found = { is: "ready"; version: string } | { is: "no"; why: string };
 /** Asks who is there and which version it has. Only 1.04 is taken: the first 8 KB of another version, its update mode, may differ, and the unit
@@ -32,15 +36,17 @@ export async function identify(w: Wire): Promise<Found> {
   }
 }
 
-/** `written`: whether the unit may have begun to erase, so that it won't start normally. */
+/** `written`: whether the unit may have begun to erase in THIS attempt. An earlier one is the model's to remember (`Model.hurt`). */
 export type Outcome = { is: "done" } | { is: "failed"; confirmed: number; written: boolean; stopped: boolean; why: string };
 export interface FlashOptions {
   /** SHA-256 of the images that may be sent. */
   allowed: readonly string[];
   progress?(confirmed: number): void;
   signal?: AbortSignal;
+  /** ms after every answer; the demo and the tests need none */
+  pause?: number;
 }
-export async function flash(w: Wire, given: Uint8Array, { allowed, progress, signal }: FlashOptions): Promise<Outcome> {
+export async function flash(w: Wire, given: Uint8Array, { allowed, progress, signal, pause = PAUSE_MS }: FlashOptions): Promise<Outcome> {
   const image = new Uint8Array(given); // a copy: what is checked is what is sent
   let sent = 0, confirmed = 0;
   const failed = (why: string, stopped = false): Outcome => ({ is: "failed", confirmed, written: sent > FIRST_WRITTEN, stopped, why });
@@ -52,11 +58,13 @@ export async function flash(w: Wire, given: Uint8Array, { allowed, progress, sig
     const p = parse(a);
     return p.is === "ok" ? null : p.is === "error" ? `The unit refused: ${p.why}.` : "The unit answered something unexpected.";
   };
+  const rest = () => (pause ? new Promise((ok) => setTimeout(ok, pause)) : null);
   try {
     if (signal?.aborted) return failed("Stopped before anything was sent.", true);
     await w.send(start());
     const no = refusal(await w.receive(ASK_MS));
     if (no) return failed(no);
+    await rest();
     for (let n = 0; n < BLOCKS; n++) {
       if (signal?.aborted) return failed("Stopped.", true);
       const data = image.subarray(n * BLOCK, (n + 1) * BLOCK);
@@ -68,6 +76,7 @@ export async function flash(w: Wire, given: Uint8Array, { allowed, progress, sig
       if (why) return failed(why);
       confirmed++; // not inside the call: with nobody watching it wouldn't be counted
       progress?.(confirmed);
+      await rest();
     }
     return { is: "done" };
   } catch (e) {

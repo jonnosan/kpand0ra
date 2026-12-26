@@ -65,3 +65,40 @@ it("the demo's file is gone when the demo is left, and a real unit is never aske
   await m.find();
   expect(asked).toBe(1);
 });
+it("one that doesn't start: KORG's own file goes on, and the page never says that nothing was changed", async () => {
+  const m = await ready("install");
+  if (m.demo) m.demo.trouble = "breaks";
+  await m.sendIt();
+  expect([m.hurt, m.unhurt]).toEqual([true, false]);
+  await m.find(); // it broke off between two blocks, so it answers; what was erased is remembered all the same
+  expect(m.unhurt).toBe(false);
+  await m.demo?.press("off");
+  expect([m.demo?.power, m.demo?.ignored]).toEqual(["update", true]);
+  m.choose("recover");
+  expect(m.steps).not.toContain("save");
+  expect(m.image()).toEqual(m.file.is === "ready" ? m.file.stock : null);
+  await m.demo?.switchTo("update");
+  await m.find();
+  await m.sendIt();
+  expect(m.send).toEqual({ is: "done" });
+  expect(m.hurt).toBe(false);
+  await m.demo?.press("off"); // after the end the button works again
+  await m.demo?.press("normal");
+  await m.ask();
+  expect(m.check).toEqual({ is: "original" });
+}, 60_000);
+it("stopping takes two clicks, and another file means finding the unit again", async () => {
+  const m = await ready("install"), run = m.sendIt();
+  m.stop(null);
+  expect(m.stopping).toBe(true);
+  m.stop(false);
+  await new Promise((ok) => setTimeout(ok, 100));
+  expect(m.send.is).toBe("running");
+  m.stop(true);
+  await run;
+  expect(m.send).toMatchObject({ is: "failed", stopped: true });
+  await m.demo?.switchTo("update");
+  await m.find();
+  await m.pick(null);
+  expect(m.usb.is).toBe("none");
+}, 60_000);

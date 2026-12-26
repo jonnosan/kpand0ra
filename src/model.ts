@@ -30,6 +30,8 @@ export class Model {
   send: SendState = { is: "none" };
   check: CheckState = { is: "none" };
   compared: CompareState = { is: "none" };
+  /** an attempt broke off after the unit may have begun to erase, and none has ended well since: it won't start normally */
+  hurt = false;
   /** the owner has asked to stop, and must say it again */
   stopping = false;
   demo: DemoUnit | null = null;
@@ -59,6 +61,10 @@ export class Model {
   }
   get recipe(): Promise<Recipe> {
     return this.demo ? demoRecipe() : Promise.resolve(M1);
+  }
+  /** Whether the page may say that nothing in the unit was changed. */
+  get unhurt() {
+    return !this.hurt && this.way !== "recover" && !(this.send.is === "failed" && this.send.written);
   }
   /** which firmware this way puts on */
   get puts(): "ours" | "stock" {
@@ -126,6 +132,9 @@ export class Model {
     this.ports?.close();
     this.ports = null;
     const recipe = await demoRecipe();
+    if (this.busy) return; // something was begun meanwhile
+    await this.drop();
+    this.hurt = false;
     this.demo = new DemoUnit(recipe, this.tell);
     this.file = { is: "none" };
     this.saved = false;
@@ -134,6 +143,7 @@ export class Model {
   leaveDemo() {
     if (this.busy) return;
     this.demo = null;
+    this.hurt = false;
     this.file = { is: "none" }; // the demo's file can never go to a real unit
     this.saved = false;
     this.step = "choose";
@@ -205,20 +215,26 @@ export class Model {
     this.compared = { is: "none" };
     this.tell();
     let lock: { release(): Promise<void> } | null = null;
+    const awake = async () => void (lock = (await (navigator as { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").catch(() => null)) ?? lock);
+    const again = () => void (document.visibilityState === "visible" && this.send.is === "running" && awake()); // the browser drops it when the tab is hidden
+    globalThis.document?.addEventListener("visibilitychange", again);
     try {
-      lock = await (navigator as { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").catch(() => null) ?? null;
+      await awake();
       const r = await this.recipe;
       this.send = await flash(wire, image, {
-        allowed: [this.puts === "ours" ? r.result : r.stock], signal: this.stopper.signal,
+        allowed: [this.puts === "ours" ? r.result : r.stock], signal: this.stopper.signal, ...(this.demo ? { pause: 0 } : {}),
         progress: (confirmed) => ((this.send = { is: "running", confirmed }), this.tell()),
       });
     } catch (e) {
       const confirmed = this.send.is === "running" ? this.send.confirmed : 0;
       this.send = { is: "failed", confirmed, written: true, stopped: false, why: `Something went wrong in the page: ${(e as Error).message}` };
     }
+    if (this.send.is === "done") this.hurt = false;
+    else if (this.send.is === "failed" && this.send.written) this.hurt = true;
     this.stopping = false;
     this.stopper = null;
-    await lock?.release().catch(() => undefined);
+    globalThis.document?.removeEventListener("visibilitychange", again);
+    await (lock as { release(): Promise<void> } | null)?.release().catch(() => undefined);
     await this.drop(); // also after a failure: only switching off and on brings the unit back to a known state
     this.tell();
   }

@@ -85,6 +85,7 @@ describe("WebUSB", () => {
     await expect(webUsbWire(device({ transferOut: async () => ({ status: "ok", bytesWritten: 3 }) })).send(new Uint8Array(4))).rejects.toThrow("all of a message");
     await expect(webUsbWire(device({ transferOut: async () => ({ status: "stall", bytesWritten: 4 }) })).send(new Uint8Array(4))).rejects.toThrow();
     await expect(webUsbWire(device({ transferIn: async () => { throw err("NetworkError"); } })).receive(50)).rejects.toThrow("broke off");
+    await expect(webUsbWire(device({ transferOut: () => new Promise(() => undefined) }), 5).send(new Uint8Array(4))).rejects.toThrow("stopped taking");
     expect(await webUsbWire(device({ transferIn: () => new Promise(() => undefined) })).receive(5)).toBeNull();
   });
 });
