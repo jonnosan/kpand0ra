@@ -119,7 +119,12 @@ export class DemoLoader {
     }
     this.flags &= ~IN_BLOCK;
     if (++this.count === BLOCKS) {
-      this.did.push(same(this.head, this.flash.subarray(0, this.head.length)) ? "last:same" : "last:differs");
+      // its update mode, rewritten only when it differs, and before the answer
+      if (same(this.head, this.flash.subarray(0, this.head.length))) this.did.push("last:same");
+      else {
+        this.did.push("last:differs", "erase:0", "erase:1", "write:0:8192");
+        this.flash.set(this.head);
+      }
       this.dead = "end";
       this.display = "End";
     }
@@ -149,7 +154,7 @@ export const demoRecipe = () => (demoMade ??= (async () => {
   return { version: M1.version, file: await sha256(file), stock: await sha256(stock), result: await sha256(ours), edits };
 })());
 
-export type Trouble = "none" | "breaks" | "refuses" | "unfound" | "older";
+export type Trouble = "none" | "breaks" | "refuses" | "unfound" | "older" | "last";
 export type Power = "off" | "normal" | "update";
 export class DemoUnit {
   readonly flash = demoStock().slice(HEADER);
@@ -162,6 +167,11 @@ export class DemoUnit {
   /** @param pause ms for a block, so that it can be watched */
   constructor(private readonly recipe: Recipe, private readonly changed: () => void = () => undefined, private readonly pause = 6) {}
 
+  /** Which 1.0x it starts out with. */
+  has(x: number) {
+    if (this.loader) return; // not under its feet
+    this.flash[0x205] = x;
+  }
   get display(): string {
     return this.power === "off" ? "" : this.power === "update" ? (this.loader?.display ?? "") : this.started ? "Mod.9" : "";
   }
@@ -178,8 +188,13 @@ export class DemoUnit {
     this.power = p;
     this.ignored = false;
     this.loader = p === "update" ? new DemoLoader(this.flash) : null;
-    if (p === "normal") this.started = [this.recipe.stock, this.recipe.result].includes(await sha256(this.flash));
+    if (p === "normal") this.started = [this.recipe.stock, this.recipe.result].includes(await sha256(this.as104()));
     this.changed();
+  }
+  private as104() {
+    const f = this.flash.slice();
+    if (f[0x205] === 2) f[0x205] = 4;
+    return f;
   }
   /** Its USB in update mode, or null when the computer finds nothing. */
   wire(): Wire | null {
@@ -198,6 +213,11 @@ export class DemoUnit {
         if (this.trouble === "refuses" && block === 30 && b.length === 2) {
           this.trouble = "none";
           b = Uint8Array.of(((b[0] ?? 0) + 1) & 0xff, 0xf7);
+        }
+        if (this.trouble === "last" && block === BLOCKS - 1 && b.length === 2) {
+          this.trouble = "none";
+          loader.transfer(b);
+          throw new WireError("The USB connection broke off.");
         }
         const said = loader.transfer(b);
         if (this.trouble === "older") for (const a of said) if (a[6] === 3) a[8] = 2; // it says 1.02

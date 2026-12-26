@@ -16,6 +16,6 @@ What a complete page for a device with our own firmware must have, and how far t
 | W9 | Log | demo | USB and MIDI; blocks are one counting line |
 | W10 | Connection | demo | update mode by USB, normal use by MIDI |
 | W11 | "Untested" labels | demo | from `src/tried.ts` |
-| W12 | Offers only what the unit has | demo | sends only to a unit that says 1.04 |
+| W12 | Offers only what the unit has | demo | sends only to a unit that says 1.04; the way from 1.02 only to one that says 1.02 |
 | W13 | The firmware's source | built | `firmware/`, linked on every tab |
 | W14 | Report a bug | built | on every tab, in the log and in Help |

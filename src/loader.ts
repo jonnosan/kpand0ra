@@ -10,6 +10,8 @@ export const BLOCK = 1024, BLOCKS = 256, IMAGE = BLOCK * BLOCKS;
 export const FIRST_WRITTEN = 8;
 /** The only version we know the inside of, as the unit says it. */
 export const KNOWN = [1, 4] as const;
+/** The older version this page can bring to 1.04. Its update code isn't in our hands; KORG's one updater talks to every version alike. */
+export const OLDER = [1, 2] as const;
 
 const message = (...rest: number[]) => Uint8Array.from([...HEAD, ...rest]);
 export const areYouThere = () => message(0, 0xf7);
@@ -21,6 +23,9 @@ export function blockHeader(n: number): Uint8Array {
   return message(6, n >> 7, n & 0x7f);
 }
 export const blockEnd = (data: Uint8Array) => Uint8Array.of(data.reduce((s, b) => (s + b) & 0xff, 0), 0xf7);
+
+/** The same with a wrong sum: the unit must refuse the block. */
+export const wrongEnd = (data: Uint8Array) => Uint8Array.of(((blockEnd(data)[0] ?? 0) + 1) & 0xff, 0xf7);
 
 export type Answer =
   | { is: "here" } | { is: "version"; version: readonly [number, number] } | { is: "ok" }

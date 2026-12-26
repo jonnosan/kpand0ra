@@ -11,11 +11,12 @@ import { Older } from "./Older.js";
 import { Undo } from "./Undo.js";
 import { BackView, FrontView, TopView } from "./Unit.js";
 
-const NAMES: Record<Step, string> = { choose: "Choose", save: "Save what is yours", version: "Its version", file: "KORG's file", mode: "Update mode", send: "Send", check: "Check" };
+const NAMES: Record<Step, string> = { choose: "Choose", save: "Save what is yours", version: "Its version", trial: "Test block", file: "KORG's file", mode: "Update mode", send: "Send", check: "Check" };
 const WAYS: readonly [Way, string, string][] = [
   ["practice", "Practice run: put KORG's own 1.04 on again", "Proves the lead, the driver and the way back before anything of ours is sent. Do this first."],
   ["install", "Put kpand0ra on", "KORG's 1.04 with our add-on. Your unit still shows 1.04 afterwards."],
   ["back", "Go back to KORG's 1.04", "The same steps, with KORG's file untouched."],
+  ["raise", "Bring a KP3+ with 1.02 to KORG's 1.04", "For an older unit, before anything else. The one way here that also changes the update mode: read the warning."],
   ["recover", "My KP3+ doesn't start any more", "Puts KORG's 1.04 on, if the unit can still show IPL."],
 ];
 const Lamp = ({ text }: { text: string }) => <div class="disp" role="img" aria-label={text ? `The display shows ${text}` : "The display is dark"}>{text || "\u00a0"}</div>;
@@ -24,7 +25,7 @@ function DemoBox({ app }: { app: Model }) {
   const d = app.demo;
   if (!d) return null;
   const power = (p: "off" | "normal" | "update", id: string, text: string) => <button class={`btn small ${d.power === p ? "lit" : ""}`} id={id} aria-pressed={d.power === p} disabled={app.busy} onClick={() => void d.press(p)}>{text}</button>;
-  const next: readonly [Trouble, string][] = [["none", "goes well"], ["unfound", "isn't found by the computer"], ["breaks", "breaks off at block 120"], ["refuses", "refuses block 31"], ["older", "says it has firmware 1.02"]];
+  const next: readonly [Trouble, string][] = [["none", "goes well"], ["unfound", "isn't found by the computer"], ["breaks", "breaks off at block 120"], ["refuses", "refuses block 31"], ["older", "says it has firmware 1.02"], ["last", "breaks off at the last block"]];
   return (
     <div class="card demo" id="demo-box">
       <h2>The demo unit <span class="mute">stands in for your KP3+. Its files are made up.</span></h2>
@@ -41,9 +42,9 @@ function Choose({ app }: { app: Model }) {
       <h2>What do you want to do? <Untested part="send" /></h2>
       {WAYS.map(([w, title, text]) => <label class="opt" key={w}><input type="radio" name="way" id={`way-${w}`} checked={app.way === w} onChange={() => app.choose(w)} /> <b>{title}</b><span>{text}</span></label>)}
       <table><tbody>
-        <tr><td>For</td><td>The KP3+ with firmware <b>1.04</b>. Not the KP3 or other KAOSS PADs. An older version needs KORG's own update first: step 3 shows how.</td></tr>
+        <tr><td>For</td><td>The KP3+ with firmware <b>1.04</b>. Not the KP3 or other KAOSS PADs. One with 1.02 is brought to 1.04 first: the fourth choice.</td></tr>
         <tr><td>You need</td><td>its power adapter, a USB lead, and this computer with Chrome or Edge. About 15 minutes the first time; more if it has an older version.</td></tr>
-        <tr><td>Risk</td><td>If sending breaks off, the unit won't start until a firmware is sent whole. This page never changes the part that holds the update mode, so you should always be able to try again. At your own risk.</td></tr>
+        <tr><td>Risk</td><td>{app.way === "raise" ? <><b>At the very end the unit also rewrites the part that holds its update mode. If its power fails in that moment, it may not show IPL again, and would need service.</b> KORG's own updater makes the same change. At your own risk. <Untested part="raise" /></> : <>If sending breaks off, the unit won't start until a firmware is sent whole. This page never changes the part that holds the update mode, so you should always be able to try again. At your own risk.</>}</td></tr>
       </tbody></table>
     </>
   );
@@ -66,7 +67,7 @@ const Version = ({ app }: { app: Model }) => (
     <figure class="face"><TopView mark={{ tap: "", sampling: "" }} label="The top of the KP3+, with TAP/RANGE and SAMPLING, both on the right edge, marked" /><figcaption>Hold the two marked buttons</figcaption></figure>
     <label class="opt"><input type="radio" name="shows" id="shows-known" checked={app.shows === "known"} onChange={() => app.reads("known")} /> <b>It shows 1.04</b></label>
     <label class="opt"><input type="radio" name="shows" id="shows-older" checked={app.shows === "older"} onChange={() => app.reads("older")} /> <b>It shows something older</b><span>such as 1.02</span></label>
-    {app.shows === "older" && <Older found={false} />}
+    {app.shows === "older" && <Older app={app} />}
   </>
 );
 function File({ app }: { app: Model }) {
@@ -109,8 +110,8 @@ function Mode({ app }: { app: Model }) {
         <summary><h3>2. Windows, the first time only</h3></summary>
         <p>Windows needs a driver for this mode, and will ask for an administrator's OK. Leave the unit on, showing IPL.</p>
         <p><b>Not sure whether it has it?</b> Try Find my KP3+ below first. If the page finds the unit, skip this part.</p>
-        <p>Zadig sets up one kind of device at a time: having used it for something else doesn't cover the KP3+. Unplug such devices first, so that you can't pick the wrong one.</p>
-        <ol><li>Get <Out href={ZADIG}>Zadig</Out> (free) and open it. Look for <b>KP3+ Version up mode</b> in its list. Only if it isn't there: Options &gt; <b>List All Devices</b>; it may then be called KORG USB Version Up Device.</li><li>Choose it, and check that its USB ID is <b>0944 1001</b>. <b>If you don't see exactly that number, stop</b>: another device would lose its driver.</li><li>Choose <b>WinUSB</b> as the new driver, then Install Driver (or Replace Driver).</li></ol>
+        <p>Zadig sets up one kind of device at a time: having used it for something else doesn't cover the KP3+. Unplug such devices first, so that you can't pick the wrong one. Close KORG's updater, and keep to one USB socket: in another, Windows may want the driver again.</p>
+        <ol><li>Get <Out href={ZADIG}>Zadig</Out> (free) and open it. Look for <b>KP3+ Version up mode</b> in its list. Only if it isn't there: Options &gt; <b>List All Devices</b>; it may then be called KORG USB Version Up Device, which also means that KORG's driver is on it: replace that one.</li><li>Choose it, and check that its USB ID is <b>0944 1001</b>. <b>If you don't see exactly that number, stop</b>: another device would lose its driver.</li><li>Choose <b>WinUSB</b> as the new driver, then Install Driver (or Replace Driver).</li></ol>
         <p class="mute">KORG's own updater can't use the unit on this computer until you take that driver off again. Your KP3+ in normal use isn't touched by it.</p>
         <details id="undo"><summary>How to take that driver off again</summary><Undo /></details>
       </details>
@@ -119,8 +120,24 @@ function Mode({ app }: { app: Model }) {
       <div class="row"><button class="btn main" id="find" disabled={app.busy || (!app.demo && !app.canUsb)} onClick={() => void app.find()}>{u.is === "looking" ? "Looking…" : "Find my KP3+…"}</button>
         <span class="mute">Your browser lists it as KP3+ Version up mode.</span>
         <span role="status" id="found" class={u.is === "ready" ? "good" : u.is === "bad" ? "bad" : ""}>{u.is === "ready" ? `✓ A KP3+ in update mode, firmware ${u.version}` : u.is === "bad" ? u.why : ""}</span></div>
-      {u.is === "bad" && u.older && <Older found />}
+      {u.is === "bad" && u.older && <Older app={app} />}
       {!app.demo && !app.canUsb && <p class="bad">This browser can't do it. Use Chrome or Edge on a computer.</p>}
+    </>
+  );
+}
+function Trial({ app }: { app: Model }) {
+  const t = app.tested;
+  return (
+    <>
+      <h2>Test block</h2>
+      <p class="warn">First a test that changes nothing. The page sends one block with a wrong checksum, and the unit has to refuse it. Only then does it send the real thing.</p>
+      {t.is !== "passed" && <Mode app={app} />}
+      <h3>{t.is === "passed" ? "The test block" : "4. Send the test block"} <Untested part="raise" /></h3>
+      {t.is !== "passed" && <button class="btn main" id="try" disabled={app.busy || app.usb.is !== "ready"} onClick={() => void app.tryIt()}>{t.is === "running" ? "Sending…" : "Send the test block"}</button>}
+      <div role="status" id="trial-state">
+        {t.is === "passed" && <><p class="good">✓ The unit refused the damaged block, as it should. Its display should show <b>Err</b> and <b>6</b>.</p><p>{RESTART} Then press Next.</p></>}
+        {t.is === "no" && <p class="bad">{t.why}</p>}
+      </div>
     </>
   );
 }
@@ -130,7 +147,8 @@ function Send({ app }: { app: Model }) {
   return (
     <>
       <h2>Send it <Untested part="send" /></h2>
-      {s.is === "none" && <p>Ready to send <b id="what">{what}</b> to the unit, which says it has 1.04.</p>}
+      {s.is === "none" && <p>Ready to send <b id="what">{what}</b> to the unit, which says it has {app.usb.is === "ready" ? app.usb.version : "1.04"}.</p>}
+      {app.way === "raise" && s.is !== "failed" && s.is !== "done" && <p class="warn"><b>The unit's power must not fail, above all at the end.</b> Use a wall socket nobody will knock, and keep the computer on its charger. When the count is nearly at the end, the unit rewrites its update mode. Its display may then show 4000, stand still or go partly dark. <b>That is the moment not to touch it:</b> wait for End.</p>}
       {s.is !== "failed" && <p class="warn">Don't unplug anything, close this tab or let the computer sleep until the display shows <b>End</b>. Keep this tab in front: it is slower behind others.</p>}
       <div class="row">
         {(s.is === "none" || s.is === "running") && <button class="btn main" id="send" disabled={app.busy || app.usb.is !== "ready"} onClick={() => void app.sendIt()}>{s.is === "running" ? "Sending…" : `Send ${what}`}</button>}
@@ -143,7 +161,12 @@ function Send({ app }: { app: Model }) {
         {s.is === "none" && <p class="mute">256 blocks. The unit confirms each one before the next is sent. KORG says it takes several minutes. The display counts up from 0200 to 3FC0, then shows End.</p>}
         {s.is === "running" && <p>Block {s.confirmed} of 256 confirmed</p>}
         {s.is === "done" && <p class="good">✓ All 256 blocks confirmed. The display should show <b>End</b>.</p>}
-        {s.is === "failed" && <><p class="bad">{s.why} {s.confirmed > 0 && `${s.confirmed} of 256 blocks were confirmed.`}</p>
+        {app.held && s.is === "failed" && <div class="warn" id="keep-on"><p class="bad">{s.why}</p>
+          <p><b>Leave the unit's power on. Don't pull its adapter.</b> It may be rewriting its update mode, and its display may stand still or go partly dark meanwhile. Wait <b>five minutes</b>, then say what it shows:</p>
+          <div class="row"><button class="btn main" id="held-end" onClick={() => app.release(true)}>It shows End</button><button class="btn" id="held-else" onClick={() => app.release(false)}>Five minutes have passed, and it shows something else</button></div></div>}
+        {s.is === "failed" && s.ended && <div id="ended"><p class="bad">{s.why}</p><p>First copy the log (tab Log). If the display shows <b>3F80</b>, the last block never arrived, and its update mode should be untouched. With <b>Err</b> or anything else we can't tell.</p>
+          <p>Now pull the power adapter out, wait a few seconds, plug it in and enter update mode again. If it shows IPL, start again below. If it doesn't, the unit needs service.</p><button class="btn main" id="raise-again" onClick={() => app.begin("raise")}>Start again</button></div>}
+        {s.is === "failed" && !s.keepOn && !s.ended && <><p class="bad">{s.why} {s.confirmed > 0 && `${s.confirmed} of 256 blocks were confirmed.`}</p>
           <p>{app.unhurt ? "This attempt changed nothing in the unit. " : "The unit won't start normally now, but its update mode is untouched. "}Nothing is being sent any more, so it is safe to pull the adapter. {!s.why.includes(RESTART) && `${RESTART} `}Then send from the start.</p>
           <button class="btn main" id="again" onClick={() => app.at("mode")}>Back to update mode</button></>}
       </div>
@@ -170,11 +193,12 @@ function Check({ app }: { app: Model }) {
             <div class="row"><button class="btn main" id="compare" disabled={app.busy} onClick={() => void app.compare()}>Compare</button>{m.is === "running" && <button class="btn" onClick={() => app.stopCompare()}>Stop</button>}</div>
             <div role="status" id="compared">{m.is === "running" && <progress max={262144} value={m.done} />}{m.is === "same" && <p class="good">✓ All 256 KB are the same as the file.</p>}{m.is === "bad" && <p class="bad">{m.why}</p>}</div></>
         : <p class="mute">To compare the whole firmware, choose KORG's file first (step “KORG's file”).</p>)}
+      {app.way === "raise" && c.is === "original" && <p>Look at its version too: switch it on holding TAP/RANGE and SAMPLING. If it shows 1.04: <button class="btn main" id="now-practice" onClick={() => app.begin("practice")}>Go on to the practice run</button></p>}
       {app.way === "practice" && c.is === "original" && <p>The way back works. When you like: <button class="btn main" id="now-install" onClick={() => app.begin("install")}>Put kpand0ra on</button></p>}
     </>
   );
 }
-const STEPS = { choose: Choose, save: Save, version: Version, file: File, mode: Mode, send: Send, check: Check };
+const STEPS = { choose: Choose, save: Save, version: Version, file: File, trial: Trial, mode: Mode, send: Send, check: Check };
 
 export function FirmwareView({ app }: { app: Model }) {
   const Now = STEPS[app.step], here = app.steps.indexOf(app.step), last = here === app.steps.length - 1;
@@ -193,7 +217,7 @@ export function FirmwareView({ app }: { app: Model }) {
           </div>
         </div>
       </div>
-      <div class="card"><h2>If something goes wrong <Untested part="recover" /></h2><Troubles /></div>
+      {!app.held && <div class="card"><h2>If something goes wrong <Untested part="recover" /></h2><Troubles /></div>}
     </>
   );
 }

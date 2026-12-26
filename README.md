@@ -5,7 +5,8 @@ the unit while it plays. Everything can be tried first on a demo unit, with no K
 
 **UNTESTED ON A UNIT: neither the add-on nor this page's sending has been tried on a real KP3+ yet.** Only finding one in update mode has (Windows, 26 Dec 2026). At your own risk.
 
-It works with KORG's firmware 1.04. A KP3+ with an older version first needs KORG's own updater; the page says how.
+It works with KORG's firmware 1.04. One with 1.02 can first be brought to KORG's 1.04 by the page itself; older ones need
+KORG's own updater, and the page says how.
 
 Not made, checked or endorsed by KORG; KORG, KAOSS PAD and KP3+ are theirs. None of their firmware is here: where our changes meet their file, the repo holds a
 place, a length and a SHA-256, and the owner brings the file.
@@ -20,7 +21,8 @@ place, a length and a SHA-256, and the owner brings the file.
 
 In update mode (the display shows IPL) the KP3+ is a plain USB device, not MIDI, so the page uses WebUSB. It sends KORG's 256 blocks of 1,024 bytes in the way KORG's
 own updater does, and waits for the unit to confirm each. A wrong or missing answer ends it; nothing is repeated or skipped. The first 8 KB, which hold the update mode
-itself, are always KORG's own, and the unit then leaves them alone.
+itself, are always KORG's own. On a unit with 1.04 they are the same already, and it leaves them alone. **From 1.02 they differ, and the unit rewrites them at the very end: power lost in that
+moment may leave it without an update mode.** So that is a way of its own, with a test block first and its own warnings.
 
 **The unit doesn't check the number of a command in this mode**: an unknown one makes it run through whatever lies there. The page can only make the four it needs.
 

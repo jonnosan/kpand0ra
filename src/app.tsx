@@ -17,7 +17,7 @@ const VIEWS: readonly [Tab, ComponentType<{ app: Model }>][] = [["Start", StartV
 export function Page({ app }: { app: Model }) {
   const [, again] = useReducer((n: number) => n + 1, 0);
   useEffect(() => app.subscribe(() => again(undefined)), [app]);
-  const running = app.send.is === "running";
+  const running = app.send.is === "running" || app.held;
   useEffect(() => {
     if (!running || app.demo) return;
     const stay = (e: BeforeUnloadEvent) => e.preventDefault();

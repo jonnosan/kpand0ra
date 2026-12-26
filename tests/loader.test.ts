@@ -26,7 +26,7 @@ describe("the demo's update mode does what the real code did", () => {
         const got = [...u.did.slice(before), ...out.map((a) => `in:${toHex(a)}`), ...(dead ? [] : [`disp:${segments(u.display)}`])];
         expect(got, `step ${i}: ${cmd}`).toEqual(want === "" ? [] : want.split(" "));
       }
-      expect(toHex(u.flash.slice(0, 0x2000))).toBe(was); // never touched, whatever was sent
+      if (!u.did.includes("last:differs")) expect(toHex(u.flash.slice(0, 0x2000))).toBe(was); // touched only by the last step of another version
     });
   }
   it("a command number it doesn't know is the end of it", () => {

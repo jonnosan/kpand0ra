@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { same, sha256 } from "../src/bytes.js";
 import { DemoLoader, demoRecipe, demoStock, DemoUnit } from "../src/demo.js";
 import { build, openFile } from "../src/firmware.js";
-import { flash, identify } from "../src/flasher.js";
+import { flash, identify, trial } from "../src/flasher.js";
 import { BLOCK, HEAD } from "../src/loader.js";
 import { WireError, type Wire } from "../src/wire.js";
 
@@ -43,6 +43,47 @@ describe("sending", () => {
     expect(await flash(wire, image, { allowed: ["00"] })).toMatchObject({ is: "failed", written: false });
     expect(await flash(wire, image.slice(1), { allowed: [await sha256(image.slice(1))] })).toMatchObject({ is: "failed" });
     expect(sent.length).toBe(0);
+  });
+  const at102 = () => { const f = stock(); f[0x205] = 2; return f; };
+  it("from 1.02: only when asked for, and the unit ends up with the whole file, its first 8 KB too", async () => {
+    const u = new DemoLoader(at102()), { wire } = rig(u);
+    expect(await send(wire, stock(), { raise: true })).toEqual({ is: "done" });
+    expect(u.did.slice(-4)).toEqual(["last:differs", "erase:0", "erase:1", "write:0:8192"]);
+    expect(same(u.flash, stock())).toBe(true);
+    for (const x of [0, 1, 3, 4, 5]) {
+      const f = stock(), { wire, sent } = rig(new DemoLoader(f));
+      f[0x205] = x;
+      expect(await send(wire, stock(), { raise: true })).toMatchObject({ is: "failed", written: false });
+      expect(sent.length).toBe(2);
+    }
+  });
+  it("from 1.02: only a failure in the last block says to keep the power on", async () => {
+    for (const [n, keep] of [[3, false], [30, false], [765, false], [767, false], [768, true], [770, true]] as const) {
+      const { wire } = rig(new DemoLoader(at102()), (i) => (i === n ? null : undefined)), r = await send(wire, stock(), { raise: true });
+      expect(r.is === "failed" && !!r.keepOn, `${n}`).toBe(keep);
+      const plain = await send(rig(new DemoLoader(stock()), (i) => (i === n ? null : undefined)).wire, stock());
+      expect(plain.is === "failed" && !plain.keepOn).toBe(true);
+    }
+  });
+  it("from 1.02: whatever is wrong with the last answer, the power stays on, and there is time enough", async () => {
+    for (const a of [null, ...[3, 6, 9].map((c) => Uint8Array.of(...HEAD, 5, c, 0xf7))]) {
+      const waits: number[] = [], { wire } = rig(new DemoLoader(at102()), undefined, (i, x) => (i === 3 + 255 ? a : x)), get = wire.receive;
+      wire.receive = (ms) => (waits.push(ms), get(ms));
+      expect(await send(wire, stock(), { raise: true })).toMatchObject({ is: "failed", confirmed: 255, keepOn: true });
+      expect(waits.at(-1)).toBeGreaterThanOrEqual(90_000);
+    }
+  });
+  it("the test block is refused and changes nothing; a unit that takes it, or says nothing, doesn't pass", async () => {
+    const u = new DemoLoader(at102()), { wire, sent } = rig(u);
+    expect(await trial(wire, stock())).toEqual({ is: "passed" });
+    expect(u.did).toEqual([]);
+    expect(same(u.flash, at102())).toBe(true);
+    expect(sent.length).toBe(6);
+    for (const last of [null, Uint8Array.of(...HEAD, 5, 0, 0xf7), Uint8Array.of(...HEAD, 5, 3, 0xf7)])
+      expect(await trial(rig(new DemoLoader(at102()), undefined, (i, a) => (i === 3 ? last : a)).wire, stock())).toMatchObject({ is: "no" });
+    const other = rig(new DemoLoader(stock()));
+    expect(await trial(other.wire, stock())).toMatchObject({ is: "no" });
+    expect(other.sent.length).toBe(2);
   });
   it("another version is refused before anything is started", async () => {
     for (const v of [[1, 3], [1, 5], [2, 4]]) {

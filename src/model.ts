@@ -5,18 +5,19 @@ import { tap, type Port } from "../kit/src/core/port.js";
 import { demoRecipe, demoStock, DemoUnit } from "./demo.js";
 import { describer } from "./describe.js";
 import { build, M1, openFile, type Recipe } from "./firmware.js";
-import { flash, identify, type Outcome } from "./flasher.js";
+import { flash, identify, trial, type Outcome } from "./flasher.js";
 import { Unit, type Heard } from "./monitor.js";
 import { openUsb, tapWire, usbOf, WireError, type Wire } from "./wire.js";
 
 export type Tab = "Start" | "Firmware" | "Log" | "Help";
-export type Way = "practice" | "install" | "back" | "recover";
-export type Step = "choose" | "save" | "version" | "file" | "mode" | "send" | "check";
-export const stepsOf = (w: Way): readonly Step[] => (w === "recover" ? ["choose", "file", "mode", "send", "check"] : ["choose", "save", "version", "file", "mode", "send", "check"]);
+export type Way = "practice" | "install" | "back" | "recover" | "raise";
+export type Step = "choose" | "save" | "version" | "file" | "trial" | "mode" | "send" | "check";
+export const stepsOf = (w: Way): readonly Step[] => (w === "recover" ? ["choose", "file", "mode", "send", "check"] : w === "raise" ? ["choose", "save", "file", "trial", "mode", "send", "check"] : ["choose", "save", "version", "file", "mode", "send", "check"]);
 
 export type FileState = { is: "none" } | { is: "checking" } | { is: "bad"; why: string } | { is: "ready"; stock: Uint8Array; ours: Uint8Array };
 export type UsbState = { is: "none" } | { is: "looking" } | { is: "bad"; why: string; older?: boolean } | { is: "ready"; version: string };
 export type SendState = { is: "none" } | { is: "running"; confirmed: number } | Outcome;
+export type TrialState = { is: "none" } | { is: "running" } | { is: "passed" } | { is: "no"; why: string };
 export type CheckState = { is: "none" } | { is: "asking" } | Heard;
 export type CompareState = { is: "none" } | { is: "running"; done: number } | { is: "same" } | { is: "bad"; why: string };
 
@@ -29,6 +30,8 @@ export class Model {
   shows: "" | "known" | "older" = "";
   file: FileState = { is: "none" };
   usb: UsbState = { is: "none" };
+  /** from 1.02 only: the block that must be refused */
+  tested: TrialState = { is: "none" };
   send: SendState = { is: "none" };
   check: CheckState = { is: "none" };
   compared: CompareState = { is: "none" };
@@ -55,8 +58,19 @@ export class Model {
   }
   tell = () => this.listeners.forEach((l) => l());
 
+  /** The last block from 1.02 went wrong: the unit may be rewriting its update mode, so nothing here may lead to its power being cut,
+   *  until its owner has said what its display shows. */
+  get held() {
+    return this.send.is === "failed" && !!this.send.keepOn;
+  }
+  release(end: boolean) {
+    if (this.send.is !== "failed" || !this.held) return;
+    if (end) this.hurt = false;
+    this.send = end ? { is: "done" } : { ...this.send, keepOn: false, ended: true };
+    this.tell();
+  }
   get busy() {
-    return this.send.is === "running" || this.usb.is === "looking" || this.check.is === "asking" || this.compared.is === "running";
+    return this.held || this.send.is === "running" || this.usb.is === "looking" || this.tested.is === "running" || this.check.is === "asking" || this.compared.is === "running";
   }
   get steps() {
     return stepsOf(this.way);
@@ -76,8 +90,9 @@ export class Model {
   get missing(): string {
     switch (this.step) {
       case "save": return this.saved ? "" : "tick the box";
-      case "version": return this.shows === "known" ? "" : this.shows === "older" ? "bring it to 1.04, then choose 1.04" : "say what it shows";
+      case "version": return this.shows === "known" ? "" : this.shows === "older" ? "bring it to 1.04" : "say what it shows";
       case "file": return this.file.is === "ready" ? "" : "choose KORG's file";
+      case "trial": return this.tested.is === "passed" ? "" : "send the test block";
       case "mode": return this.usb.is === "ready" ? "" : "find the KP3+";
       case "send": return this.send.is === "done" ? "" : "send the firmware";
       default: return "";
@@ -91,11 +106,13 @@ export class Model {
   choose(way: Way) {
     if (this.busy) return;
     this.way = way;
+    this.demo?.has(way === "raise" ? 2 : 4);
     this.fresh();
   }
   /** Everything about the unit is asked again; the file stays. */
   private fresh() {
     void this.drop();
+    this.tested = { is: "none" };
     this.send = { is: "none" };
     this.check = { is: "none" };
     this.compared = { is: "none" };
@@ -201,11 +218,11 @@ export class Model {
         this.usb = { is: "bad", why: this.demo ? "Nothing was found. Is IPL on the display?" : "Nothing was chosen. If the browser's list was empty: is IPL on the display, and is the lead straight into the computer?" };
         return this.tell();
       }
-      const wire = tapWire(raw, (d, m) => this.log.add(d, m)), f = await identify(wire);
+      const wire = tapWire(raw, (d, m) => this.log.add(d, m)), f = await identify(wire, this.way === "raise");
       if (f.is === "ready") {
         this.wire = wire;
         this.usb = { is: "ready", version: f.version };
-        this.shows = "known";
+        if (this.way !== "raise") this.shows = "known";
       } else {
         await wire.close();
         this.usb = { is: "bad", why: f.why, older: !!f.older };
@@ -217,8 +234,23 @@ export class Model {
     this.tell();
   }
 
+  /** The test block. Afterwards the unit wants its power taken away, so it must be found again. */
+  async tryIt() {
+    const wire = this.wire, image = this.image();
+    if (this.busy || this.way !== "raise" || !wire || !image || this.usb.is !== "ready") return;
+    this.tested = { is: "running" };
+    this.tell();
+    try {
+      this.tested = await trial(wire, image);
+    } catch (e) {
+      this.tested = { is: "no", why: `Something went wrong in the page: ${(e as Error).message}` };
+    }
+    await this.drop();
+    this.tell();
+  }
   async sendIt() {
     const wire = this.wire, image = this.image();
+    if (this.way === "raise" && this.tested.is !== "passed") return;
     if (this.busy || !wire || !image || this.usb.is !== "ready") return;
     this.stopper = new AbortController();
     this.stopping = false;
@@ -234,12 +266,12 @@ export class Model {
       await awake();
       const r = await this.recipe;
       this.send = await flash(wire, image, {
-        allowed: [this.puts === "ours" ? r.result : r.stock], signal: this.stopper.signal, ...(this.demo ? { pause: 0 } : {}),
+        allowed: [this.puts === "ours" ? r.result : r.stock], signal: this.stopper.signal, raise: this.way === "raise", ...(this.demo ? { pause: 0 } : {}),
         progress: (confirmed) => ((this.send = { is: "running", confirmed }), this.tell()),
       });
     } catch (e) {
       const confirmed = this.send.is === "running" ? this.send.confirmed : 0;
-      this.send = { is: "failed", confirmed, written: true, stopped: false, why: `Something went wrong in the page: ${(e as Error).message}` };
+      this.send = { is: "failed", confirmed, written: true, stopped: false, ...(this.way === "raise" && confirmed >= 255 ? { keepOn: true } : {}), why: `Something went wrong in the page: ${(e as Error).message}` };
     }
     if (this.send.is === "done") this.hurt = false;
     else if (this.send.is === "failed" && this.send.written) this.hurt = true;
@@ -281,6 +313,7 @@ export class Model {
     const unit = new Unit(this.logged(p), this.demo ? 60 : 1_000);
     try {
       this.check = await unit.who();
+      if (this.check.is !== "silent") this.hurt = false; // it runs
     } catch (e) {
       this.check = { is: "silent" };
       this.said = (e as Error).message;
