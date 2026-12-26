@@ -93,6 +93,8 @@ function Mode({ app }: { app: Model }) {
       <details open={all} onToggle={(e) => setAll(e.currentTarget.open)}>
         <summary><h3>2. Windows, the first time only</h3></summary>
         <p>Windows needs a driver for this mode, and will ask for an administrator's OK. Leave the unit on, showing IPL.</p>
+        <p><b>Not sure whether it has it?</b> Try Find my KP3+ below first. If the page finds the unit, skip this part.</p>
+        <p>Zadig sets up one kind of device at a time: having used it for something else doesn't cover the KP3+. Unplug such devices first, so that you can't pick the wrong one.</p>
         <ol><li>Get <Out href={ZADIG}>Zadig</Out> (free) and open it. Look for <b>KP3+ Version up mode</b> in its list. Only if it isn't there: Options &gt; <b>List All Devices</b>; it may then be called KORG USB Version Up Device.</li><li>Choose it, and check that its USB ID is <b>0944 1001</b>. <b>If you don't see exactly that number, stop</b>: another device would lose its driver.</li><li>Choose <b>WinUSB</b> as the new driver, then Install Driver (or Replace Driver).</li></ol>
         <p class="mute">KORG's own updater can't use the unit on this computer until you take that driver off again: with the unit connected and showing IPL, open Device Manager, right-click KP3+ Version up mode, Uninstall device, and tick the box that deletes the driver. Your KP3+ in normal use isn't touched by it.</p>
       </details>
