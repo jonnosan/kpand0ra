@@ -4,7 +4,7 @@ Put a small free add-on on a KORG KAOSS PAD KP3+ from the browser, and take it o
 the unit while it plays. Everything can be tried first on a demo unit, with no KP3+.
 
 **Tried on one KP3+ so far** (Windows, 26 Dec 2026): this page brought it from 1.02 to KORG's 1.04, put the add-on on, and read all 256 KB back, the same as the file.
-**Going back to KORG's 1.04 is UNTESTED ON A UNIT.** At your own risk.
+It has gone back to KORG's 1.04 too. Bringing back a unit that doesn't start any more is UNTESTED ON A UNIT. At your own risk.
 
 It works with KORG's firmware 1.04. One with 1.02 can first be brought to KORG's 1.04 by the page itself; older ones need
 KORG's own updater, and the page says how.

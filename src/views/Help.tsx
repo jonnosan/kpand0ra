@@ -17,7 +17,7 @@ export function HelpView({ app }: { app: Model }) {
       <div class="two">
         <div class="card"><h2>More</h2><p><Out href={SOURCES.firmware}>The add-on's source code</Out>, with the script that builds the same file as this page. <Out href={SOURCES.page}>This page's source code</Out>.</p></div>
         <div class="card"><h2>Credits</h2><p>Made by Jonno Downes. Not made, checked or endorsed by KORG. KORG, KAOSS PAD and KP3+ are KORG's names, used only to say what this works with. Nothing of KORG's firmware is on this page.</p><p>Built with <Out href="https://preactjs.com/">Preact</Out> (MIT). <Out href="https://zadig.akeo.ie/">Zadig</Out>, by Pete Batard, is a program of its own (GPL). <a href="./THIRD-PARTY.txt">All licences</a>. This page and the add-on: MIT licence.</p></div>
-        <div class="card"><h2>Privacy</h2><p>Nothing is sent anywhere but to your KP3+. KORG's file is read in your browser and not kept. The browser remembers the names of the MIDI ports you chose, nothing else.</p><p>Report a bug opens GitHub with this page's version, the firmware and your browser filled in. You see all of it before you send it.</p></div>
+        <div class="card"><h2>Privacy</h2><p>Nothing is sent anywhere but to your KP3+. KORG's file is read in your browser, and this browser keeps KORG's 256 KB for your next visit, until you press Forget it in the step KORG's file. It also remembers the names of the MIDI ports you chose, nothing else.</p><p>Report a bug opens GitHub with this page's version, the firmware and your browser filled in. You see all of it before you send it.</p></div>
       </div>
     </>
   );

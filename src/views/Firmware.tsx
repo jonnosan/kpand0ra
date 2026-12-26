@@ -40,7 +40,7 @@ function Choose({ app }: { app: Model }) {
   return (
     <>
       <h2>What do you want to do? <Untested part="send" /></h2>
-      {WAYS.map(([w, title, text]) => <label class="opt" key={w}><input type="radio" name="way" id={`way-${w}`} checked={app.way === w} onChange={() => app.choose(w)} /> <b>{title}</b> {(w === "practice" || w === "back") && <Untested part="back" />}<span>{text}</span></label>)}
+      {WAYS.map(([w, title, text]) => <label class="opt" key={w}><input type="radio" name="way" id={`way-${w}`} checked={app.way === w} onChange={() => app.choose(w)} /> <b>{title}</b> {w === "recover" && <Untested part="recover" />}<span>{text}</span></label>)}
       <table><tbody>
         <tr><td>For</td><td>The KP3+ with firmware <b>1.04</b>. Not the KP3 or other KAOSS PADs. One with 1.02 is brought to 1.04 first: the fourth choice.</td></tr>
         <tr><td>You need</td><td>its power adapter, a USB lead, and this computer with Chrome or Edge. About 15 minutes the first time; more if it has an older version.</td></tr>
@@ -93,7 +93,7 @@ function File({ app }: { app: Model }) {
         {f.is === "ready" && <><p class="good">✓ KORG's 1.04{app.demo ? " (made up, for the demo)" : ""}, unchanged</p>
           {app.puts === "ours" ? <p class="good">✓ Our add-on is in it: about 800 bytes. The first 8 KB, which holds the update mode, is the same as KORG's.</p> : <p>It will be sent exactly as it is.</p>}</>}
       </div>
-      <p class="mute">The page opens the file on your computer. Nothing is uploaded.</p>
+      <p class="mute">The page opens the file on your computer. Nothing is uploaded.{!app.demo && " This browser keeps it for your next visit."} {!app.demo && f.is === "ready" && <button class="btn small" id="forget" disabled={app.busy} onClick={() => app.forgetFile()}>Forget it</button>}</p>
     </>
   );
 }
@@ -181,7 +181,7 @@ function Check({ app }: { app: Model }) {
       <ol><li>Switch the KP3+ off and on, with no buttons held. It should start as usual: that is the first check.</li>
         <li>With kpand0ra on, it <b>still shows 1.04</b>, so the display can't tell you: this page asks the unit.</li>
         <li>Leave its MIDI filter for System Exclusive on ENA. Ask over its USB lead, or over MIDI leads in both directions.</li></ol>
-      {!app.demo && (app.ports ? <PortPicker ports={app.ports} /> : app.canMidi ? <button class="btn main" id="midi" onClick={() => void app.connectMidi()}>Connect MIDI…</button> : <p class="bad">This browser has no MIDI. Use Chrome or Edge.</p>)}
+      {!app.demo && (app.ports ? <><PortPicker ports={app.ports} /><p class="mute">Your KP3+ isn't in the lists? Give it a few seconds after it has started, then <button class="btn small" id="again-midi" disabled={app.busy} onClick={() => void app.connectMidi()}>Look again</button></p></> : app.canMidi ? <button class="btn main" id="midi" onClick={() => void app.connectMidi()}>Connect MIDI…</button> : <p class="bad">This browser has no MIDI. Use Chrome or Edge.</p>)}
       <div class="row"><button class={`btn ${open ? "main" : ""}`} id="ask" disabled={!open || app.busy} onClick={() => void app.ask()}>{c.is === "asking" ? "Asking…" : "Ask the unit"}</button></div>
       <div role="status" id="answer">
         {c.is === "ours" && <p class={want === "ours" ? "good" : "bad"}>{want === "ours" ? "✓ kpand0ra M1 answers." : "kpand0ra M1 answers, so KORG's own firmware isn't on it."}</p>}
@@ -218,7 +218,7 @@ export function FirmwareView({ app }: { app: Model }) {
           </div>
         </div>
       </div>
-      {!app.held && <div class="card"><h2>If something goes wrong <Untested part="recover" /></h2><Troubles /></div>}
+      {!app.held && <div class="card"><h2>If something goes wrong</h2><Troubles /></div>}
     </>
   );
 }

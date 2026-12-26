@@ -201,6 +201,18 @@ def real(page):
     page.click('#next')
     page.click('#midi')
     page.wait_for_selector('#port-input')
+    page.reload()
+    page.click('#stock')
+    page.check('#way-back')
+    page.click('#next')
+    page.check('#saved')
+    page.click('#next')
+    page.check('#shows-known')
+    page.click('#next')
+    page.wait_for_selector('#file-state .good')
+    check(page.locator('#next').is_enabled(), "KORG's file is still there after a reload")
+    page.click('#forget')
+    check(page.locator('#next').is_disabled() and page.evaluate("Object.keys(localStorage).filter((k) => k.includes('korg')).length") == 0, 'and gone when told to forget it')
 
 
 def main():

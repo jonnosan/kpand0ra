@@ -1,11 +1,12 @@
 /** What the page knows and does. Views only draw it. */
 import { Log } from "../kit/src/core/log.js";
-import { MidiPorts, midiSupport, requestMidi } from "../kit/src/core/midi.js";
+import { MidiPorts, midiSupport, requestMidi, type MidiAccessLike } from "../kit/src/core/midi.js";
 import { tap, type Port } from "../kit/src/core/port.js";
 import { demoRecipe, demoStock, DemoUnit } from "./demo.js";
 import { describer } from "./describe.js";
 import { build, M1, openFile, type Recipe } from "./firmware.js";
 import { flash, identify, trial, type Outcome } from "./flasher.js";
+import { forget, keep, kept } from "./kept.js";
 import { Unit, type Heard } from "./monitor.js";
 import { openUsb, tapWire, usbOf, WireError, type Wire } from "./wire.js";
 
@@ -50,7 +51,25 @@ export class Model {
   private reader: AbortController | null = null;
   private listeners = new Set<() => void>();
   /** @param usb the browser's, or a test's */
-  constructor(private readonly usbApi = usbOf()) {}
+  constructor(private readonly usbApi = usbOf()) {
+    void this.recall();
+  }
+  /** KORG's file from the last visit, if this browser kept it. */
+  async recall() {
+    const stock = await kept(M1.stock);
+    if (!stock) return;
+    const ours = await build(stock);
+    if (this.demo || this.file.is !== "none") return; // something was chosen meanwhile
+    this.file = { is: "ready", stock, ours };
+    this.tell();
+  }
+  forgetFile() {
+    if (this.busy || this.demo) return;
+    forget();
+    this.file = { is: "none" };
+    void this.drop();
+    this.tell();
+  }
 
   subscribe(fn: () => void) {
     this.listeners.add(fn);
@@ -180,6 +199,7 @@ export class Model {
     this.step = "choose";
     this.tab = "Start";
     this.fresh();
+    void this.recall();
   }
 
   async pick(bytes: Uint8Array | null) {
@@ -197,6 +217,7 @@ export class Model {
     }
     if (this.demo !== demo) return;
     this.file = now;
+    if (!demo && now.is === "ready") keep(now.stock);
     this.tell();
   }
   /** What will be sent. */
@@ -294,19 +315,33 @@ export class Model {
     this.tell();
   }
 
+  private access: MidiAccessLike | null = null;
   async connectMidi() {
     try {
-      this.ports ??= new MidiPorts(await requestMidi());
-      this.ports.watch((link) => {
-        // What the unit answered stays when its port goes: it goes whenever the unit is switched off, as the next step asks. Another port is another unit.
-        if (link === "open" && this.check.is !== "asking" && this.answeredOn !== this.portNames()) this.check = { is: "none" };
+      const access = await requestMidi();
+      this.access = access;
+      // The kit tells only of the port that was chosen. One that turns up later, as a KP3+ does when it is switched on, must be seen too.
+      access.addEventListener("statechange", () => {
+        if (this.access !== access) return;
+        const p = this.ports;
+        if (p && !p.chosen.input && !p.chosen.output) this.usePorts(access); // perhaps it is the one remembered from before
         this.tell();
       });
+      this.usePorts(access);
       this.said = "";
     } catch {
       this.said = "The browser didn't allow MIDI. Allow it beside the page's address, then try again.";
     }
     this.tell();
+  }
+  private usePorts(access: MidiAccessLike) {
+    this.ports?.close();
+    this.ports = new MidiPorts(access);
+    this.ports.watch((link) => {
+      // What the unit answered stays when its port goes: it goes whenever the unit is switched off, as the next step asks. Another port is another unit.
+      if (link === "open" && this.check.is !== "asking" && this.answeredOn !== this.portNames()) this.check = { is: "none" };
+      this.tell();
+    });
   }
   private answeredOn = "";
   private portNames = () => JSON.stringify([this.ports?.chosen.input?.name, this.ports?.chosen.output?.name]);

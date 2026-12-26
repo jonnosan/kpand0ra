@@ -237,3 +237,26 @@ it("after only asking, the steps that were jumped over can't be skipped on the w
   await m.sendIt();
   expect(m.send).toEqual({ is: "done" });
 }, 60_000);
+it("a unit that is switched on after MIDI was connected turns up by itself, and the port used before is taken again", async () => {
+  const kept = new Map<string, string>(), on = new Set<(e: unknown) => void>();
+  const p = { id: "k", name: "KP3+", state: "connected", addEventListener() {}, removeEventListener() {}, send() {} }, map = new Map([["k", p]]);
+  const access = { inputs: map, outputs: map, addEventListener: (_: string, f: (e: unknown) => void) => on.add(f), removeEventListener: (_: string, f: (e: unknown) => void) => on.delete(f) };
+  vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+  vi.stubGlobal("location", { pathname: "/" });
+  vi.stubGlobal("navigator", { requestMIDIAccess: async () => access });
+  const settle = () => new Promise((ok) => setTimeout(ok, 5)), first = new Model(null);
+  await first.connectMidi();
+  await first.ports?.choose("input", "k"); await first.ports?.choose("output", "k"); await settle();
+  expect(first.ports?.link).toBe("open");
+  map.delete("k");
+  const m = new Model(null);
+  let told = 0;
+  await m.connectMidi(); await settle();
+  expect(m.ports?.link).toBe("none");
+  m.subscribe(() => told++);
+  map.set("k", p); [...on].forEach((f) => f({})); await settle();
+  expect(told).toBeGreaterThan(0);
+  expect(m.ports?.ports("output").length).toBe(1);
+  expect(m.ports?.link).toBe("open");
+  vi.unstubAllGlobals();
+}, 20_000);
