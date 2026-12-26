@@ -65,6 +65,7 @@ def to_send(page, first=False):
             page.click(f'#older-{way}')
             check(word in text(page, '#older') and 'must not be interrupted' in text(page, '#older'), f'an older unit: what to do on {way}')
         page.click('#older-windows')
+        check(page.evaluate("[...document.querySelectorAll('#older img.shot')].map((i) => i.naturalWidth)") == [530, 426], 'the pictures of taking the driver off are there')
         look(page, f'{TAG}-older')
         check(page.locator('#next').is_disabled(), 'Next is shut for an older unit')
         page.check('#shows-known')
