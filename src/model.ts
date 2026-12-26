@@ -293,13 +293,19 @@ export class Model {
   async connectMidi() {
     try {
       this.ports ??= new MidiPorts(await requestMidi());
-      this.ports.watch(() => ((this.check = this.check.is === "asking" ? this.check : { is: "none" }), this.tell()));
+      this.ports.watch((link) => {
+        // What the unit answered stays when its port goes: it goes whenever the unit is switched off, as the next step asks. Another port is another unit.
+        if (link === "open" && this.check.is !== "asking" && this.answeredOn !== this.portNames()) this.check = { is: "none" };
+        this.tell();
+      });
       this.said = "";
     } catch {
       this.said = "The browser didn't allow MIDI. Allow it beside the page's address, then try again.";
     }
     this.tell();
   }
+  private answeredOn = "";
+  private portNames = () => JSON.stringify([this.ports?.chosen.input?.name, this.ports?.chosen.output?.name]);
   private midi(): Port | null {
     const p = this.demo ? this.demo.port() : this.ports?.link === "open" ? this.ports.port : null;
     return p;
@@ -308,6 +314,7 @@ export class Model {
     const p = this.midi();
     if (this.busy || !p) return;
     this.check = { is: "asking" };
+    this.answeredOn = this.portNames();
     this.compared = { is: "none" };
     this.tell();
     const unit = new Unit(this.logged(p), this.demo ? 60 : 1_000);

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Model } from "../src/model.js";
 import type { UsbLike } from "../src/wire.js";
 
@@ -193,3 +193,26 @@ it("an update from 1.02 that broke off half-way: the unit still says 1.02, and t
   await up(); await m.tryIt(); await up(); await m.sendIt();
   expect(m.send).toEqual({ is: "done" });
 }, 60_000);
+it("switching the unit off, which takes its MIDI port away, doesn't take its answer away; choosing another port does", async () => {
+  const on = new Set<(e: unknown) => void>(), end = { addEventListener() {}, removeEventListener() {}, send() {}, state: "connected" };
+  const all = ["a", "b"].map((id) => ({ ...end, id, name: `KP3+ ${id}` })), map = new Map(all.map((p) => [p.id, p]));
+  const access = { inputs: map, outputs: map, addEventListener: (_: string, f: (e: unknown) => void) => on.add(f), removeEventListener() {} };
+  vi.stubGlobal("navigator", { requestMIDIAccess: async () => access });
+  const m = new Model(null), settle = () => new Promise((ok) => setTimeout(ok, 5)), change = async () => { on.forEach((f) => f({})); await settle(); };
+  await m.connectMidi();
+  const a = all[0] as (typeof all)[0];
+  await m.ports?.choose("input", "a"); await m.ports?.choose("output", "a"); await settle();
+  expect(m.ports?.link).toBe("open");
+  await m.ask(); // nobody answers here
+  expect(m.check).toEqual({ is: "silent" });
+  m.check = { is: "original" };
+  map.delete("a"); await change();
+  expect(m.ports?.link).toBe("unplugged");
+  expect(m.check).toEqual({ is: "original" });
+  map.set("a", a); await change();
+  expect(m.ports?.link).toBe("open");
+  expect(m.check).toEqual({ is: "original" });
+  await m.ports?.choose("input", "b"); await settle();
+  expect(m.check).toEqual({ is: "none" });
+  vi.unstubAllGlobals();
+}, 20_000);

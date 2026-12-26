@@ -5,7 +5,7 @@ export const TRIED = {
   find: { part: "Finding a KP3+ in update mode, on Windows with Zadig's driver", unit: true, how: "On one KP3+, which had 1.02, 26 Dec 2026" },
   findMac: { part: "The same on a Mac", unit: false, how: "On the demo unit, whose update mode answers as the KP3+'s own code did in an emulator" },
   older: { part: "From an older version to 1.04, with KORG's updater", unit: false, how: "Written from KORG's instructions and Windows' own" },
-  raise: { part: "From 1.02 to 1.04, sent by this page", unit: false, how: "Every step on the demo unit. The KP3+'s own code did the last step, where it rewrites its update mode, in an emulator. All of that is the code of 1.04; nobody here has seen that of 1.02" },
+  raise: { part: "From 1.02 to 1.04, sent by this page", unit: true, how: "On one KP3+, 26 Dec 2026, on Windows: the test block was refused (Err6), the update went through, and the unit shows 1.04" },
   send: { part: "Sending: a practice run, our add-on, going back", unit: false, how: "Every step, with failures, on the demo unit. The KP3+'s own update code took the same messages in an emulator" },
   addon: { part: "The add-on at work", unit: false, how: "Over a thousand messages in an emulator, damaged ones too" },
   check: { part: "Asking the unit, and comparing its firmware with the file", unit: false, how: "On the demo unit" },

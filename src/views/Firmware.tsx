@@ -190,10 +190,10 @@ function Check({ app }: { app: Model }) {
       </div>
       {c.is === "ours" && (app.file.is === "ready"
         ? <><p>Compare all 256 KB on the unit with the file. It only reads. Up to a few minutes: leave the panel alone meanwhile.</p>
-            <div class="row"><button class="btn main" id="compare" disabled={app.busy} onClick={() => void app.compare()}>Compare</button>{m.is === "running" && <button class="btn" onClick={() => app.stopCompare()}>Stop</button>}</div>
+            <div class="row"><button class="btn main" id="compare" disabled={!open || app.busy} onClick={() => void app.compare()}>Compare</button>{m.is === "running" && <button class="btn" onClick={() => app.stopCompare()}>Stop</button>}</div>
             <div role="status" id="compared">{m.is === "running" && <progress max={262144} value={m.done} />}{m.is === "same" && <p class="good">✓ All 256 KB are the same as the file.</p>}{m.is === "bad" && <p class="bad">{m.why}</p>}</div></>
         : <p class="mute">To compare the whole firmware, choose KORG's file first (step “KORG's file”).</p>)}
-      {app.way === "raise" && c.is === "original" && <p>Look at its version too: switch it on holding TAP/RANGE and SAMPLING. If it shows 1.04: <button class="btn main" id="now-practice" onClick={() => app.begin("practice")}>Go on to the practice run</button></p>}
+      {app.way === "raise" && <><h3>Then look at its version</h3><p>Switch it off. Hold <b>TAP/RANGE</b> and <b>SAMPLING</b>, and press Power on the back. It should show 1.04.</p><figure class="face"><TopView mark={{ tap: "", sampling: "" }} label="The top of the KP3+, with TAP/RANGE and SAMPLING, both on the right edge, marked" /><figcaption>Hold the two marked buttons</figcaption></figure><p>If it does: <button class="btn main" id="now-practice" onClick={() => app.begin("practice")}>Go on to the practice run</button></p></>}
       {app.way === "practice" && c.is === "original" && <p>The way back works. When you like: <button class="btn main" id="now-install" onClick={() => app.begin("install")}>Put kpand0ra on</button></p>}
     </>
   );
