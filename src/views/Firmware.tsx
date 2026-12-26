@@ -189,7 +189,7 @@ function Check({ app }: { app: Model }) {
         {c.is === "silent" && <p class="bad">Nothing answers. See “It works, but doesn't answer” below.</p>}
       </div>
       {c.is === "ours" && (app.file.is === "ready"
-        ? <><p>Compare all 256 KB on the unit with the file. It only reads. Up to a few minutes: leave the panel alone meanwhile.</p>
+        ? <><p>Compare all 256 KB on the unit with the file. <Untested part="compare" /> It only reads. Up to a few minutes: leave the panel alone meanwhile.</p>
             <div class="row"><button class="btn main" id="compare" disabled={!open || app.busy} onClick={() => void app.compare()}>Compare</button>{m.is === "running" && <button class="btn" onClick={() => app.stopCompare()}>Stop</button>}</div>
             <div role="status" id="compared">{m.is === "running" && <progress max={262144} value={m.done} />}{m.is === "same" && <p class="good">✓ All 256 KB are the same as the file.</p>}{m.is === "bad" && <p class="bad">{m.why}</p>}</div></>
         : <p class="mute">To compare the whole firmware, choose KORG's file first (step “KORG's file”).</p>)}
@@ -202,10 +202,11 @@ const STEPS = { choose: Choose, save: Save, version: Version, file: File, trial:
 
 export function FirmwareView({ app }: { app: Model }) {
   const Now = STEPS[app.step], here = app.steps.indexOf(app.step), last = here === app.steps.length - 1;
+  const jumped = (s: Step) => (s === "save" || s === "version" || s === "file") && !!app.lacks(s);
   return (
     <>
       <div class="steps">
-        <ol>{app.steps.map((s, i) => <li key={s} class={i === here ? "on" : i < here ? "done" : ""} {...(i === here ? { "aria-current": "step" as const } : {})}><button disabled={i >= here || app.busy} onClick={() => app.at(s)}><b>{i < here ? "✓" : i + 1}</b>{NAMES[s]}</button></li>)}</ol>
+        <ol>{app.steps.map((s, i) => <li key={s} class={i === here ? "on" : i < here && !jumped(s) ? "done" : ""} {...(i === here ? { "aria-current": "step" as const } : {})}><button disabled={i >= here || app.busy} onClick={() => app.at(s)}><b>{i < here && !jumped(s) ? "✓" : i + 1}</b>{NAMES[s]}</button></li>)}</ol>
         <div class="card" id="step">
           <DemoBox app={app} />
           <Now app={app} />

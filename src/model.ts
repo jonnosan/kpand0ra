@@ -88,7 +88,10 @@ export class Model {
   }
   /** why Next is shut, or "" */
   get missing(): string {
-    switch (this.step) {
+    return this.lacks(this.step);
+  }
+  lacks(step: Step): string {
+    switch (step) {
       case "save": return this.saved ? "" : "tick the box";
       case "version": return this.shows === "known" ? "" : this.shows === "older" ? "bring it to 1.04" : "say what it shows";
       case "file": return this.file.is === "ready" ? "" : "choose KORG's file";
@@ -121,7 +124,8 @@ export class Model {
   at(step: Step) {
     const all = this.steps, to = all.indexOf(step), from = all.indexOf(this.step);
     if (this.busy || to < 0 || to > from) return; // forward only by Next
-    this.step = step;
+    // "Only ask" jumps to the end: a step that was never done stops the way back down
+    this.step = all.slice(0, to).find((s) => this.lacks(s)) ?? step;
     this.tell();
   }
   next() {

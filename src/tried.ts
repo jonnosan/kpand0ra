@@ -8,7 +8,8 @@ export const TRIED = {
   raise: { part: "From 1.02 to 1.04, sent by this page", unit: true, how: "On one KP3+, 26 Dec 2026, on Windows: the test block was refused (Err6), the update went through, and the unit shows 1.04" },
   send: { part: "Sending: a practice run, our add-on, going back", unit: false, how: "Every step, with failures, on the demo unit. The KP3+'s own update code took the same messages in an emulator" },
   addon: { part: "The add-on at work", unit: false, how: "Over a thousand messages in an emulator, damaged ones too" },
-  check: { part: "Asking the unit, and comparing its firmware with the file", unit: false, how: "On the demo unit" },
+  check: { part: "Asking the unit which firmware it has", unit: true, how: "On one KP3+ with KORG's 1.04, over its USB lead, 26 Dec 2026" },
+  compare: { part: "Comparing the unit's firmware with the file", unit: false, how: "On the demo unit" },
   recover: { part: "When it doesn't start any more", unit: false, how: "On the demo unit" },
 } as const;
 export type Part = keyof typeof TRIED;

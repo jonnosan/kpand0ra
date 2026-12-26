@@ -216,3 +216,23 @@ it("switching the unit off, which takes its MIDI port away, doesn't take its ans
   expect(m.check).toEqual({ is: "none" });
   vi.unstubAllGlobals();
 }, 20_000);
+it("after only asking, the steps that were jumped over can't be skipped on the way to sending", async () => {
+  const m = new Model(null);
+  await m.startDemo();
+  m.choose("install");
+  m.onlyAsk();
+  expect(m.step).toBe("check");
+  m.at("mode");
+  expect(m.step).toBe("save");
+  m.tick(true); m.next(); m.reads("known"); m.next();
+  expect(m.step).toBe("file");
+  m.onlyAsk(); m.at("send");
+  expect(m.step).toBe("file");
+  await m.pick(null);
+  m.onlyAsk(); m.at("send");
+  expect(m.step).toBe("mode");
+  await m.demo?.switchTo("update"); await m.find(); m.next();
+  expect(m.step).toBe("send");
+  await m.sendIt();
+  expect(m.send).toEqual({ is: "done" });
+}, 60_000);
