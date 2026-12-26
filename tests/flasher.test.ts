@@ -49,7 +49,7 @@ describe("sending", () => {
       const f = stock();
       f.set(v, 0x204);
       const { wire, sent } = rig(new DemoLoader(f));
-      expect(await identify(wire)).toMatchObject({ is: "no" });
+      expect(await identify(wire)).toMatchObject({ is: "no", older: v[0] === 1 && v[1] === 3 });
       expect(await send(wire, stock())).toMatchObject({ is: "failed", written: false });
       expect(sent.some((m) => m[6] === 4 || m[6] === 6)).toBe(false);
     }

@@ -16,6 +16,7 @@ export const TROUBLES: readonly [string, string][] = [
   ["Err and a digit", "It refused something. Pull the power adapter out, plug it in, enter update mode, and send again from the start."],
   ["The Power button does nothing", "That is normal in update mode once the page has spoken to it. Unless it is being sent something, pull the power adapter out, wait a few seconds and plug it in."],
   ["The page can't find it", "Is IPL on the display? Is the lead straight into the computer, without a hub? On Windows: has it got the WinUSB driver? Are KORG's updater and other tabs with this page closed?"],
+  ["The page says it has an older firmware", "No firmware was sent to it. It first needs KORG's 1.04 from KORG's own updater. Under Firmware, the steps Its version and Update mode say how, for Windows and for Mac."],
   ["It was found, but doesn't answer", "Something is left over from an update that broke off. Pull the power adapter out, plug it in, and enter update mode again."],
   ["It works, but doesn't answer the page's questions", "It must be on without any keys held. Its MIDI filter SYS.E must be EnA: hold SHIFT and press PROGRAM MEMORY 4 (MIDI FILTER). Both MIDI directions must be connected, or its USB lead. No other program may have the MIDI port."],
   ["It shows no IPL at all", "This page can't help any further: the unit needs service."],

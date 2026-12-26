@@ -11,11 +11,11 @@ import { openUsb, tapWire, usbOf, WireError, type Wire } from "./wire.js";
 
 export type Tab = "Start" | "Firmware" | "Log" | "Help";
 export type Way = "practice" | "install" | "back" | "recover";
-export type Step = "choose" | "save" | "file" | "mode" | "send" | "check";
-export const stepsOf = (w: Way): readonly Step[] => (w === "recover" ? ["choose", "file", "mode", "send", "check"] : ["choose", "save", "file", "mode", "send", "check"]);
+export type Step = "choose" | "save" | "version" | "file" | "mode" | "send" | "check";
+export const stepsOf = (w: Way): readonly Step[] => (w === "recover" ? ["choose", "file", "mode", "send", "check"] : ["choose", "save", "version", "file", "mode", "send", "check"]);
 
 export type FileState = { is: "none" } | { is: "checking" } | { is: "bad"; why: string } | { is: "ready"; stock: Uint8Array; ours: Uint8Array };
-export type UsbState = { is: "none" } | { is: "looking" } | { is: "bad"; why: string } | { is: "ready"; version: string };
+export type UsbState = { is: "none" } | { is: "looking" } | { is: "bad"; why: string; older?: boolean } | { is: "ready"; version: string };
 export type SendState = { is: "none" } | { is: "running"; confirmed: number } | Outcome;
 export type CheckState = { is: "none" } | { is: "asking" } | Heard;
 export type CompareState = { is: "none" } | { is: "running"; done: number } | { is: "same" } | { is: "bad"; why: string };
@@ -25,6 +25,8 @@ export class Model {
   way: Way = "practice";
   step: Step = "choose";
   saved = false;
+  /** the version its owner has read on its display */
+  shows: "" | "known" | "older" = "";
   file: FileState = { is: "none" };
   usb: UsbState = { is: "none" };
   send: SendState = { is: "none" };
@@ -74,6 +76,7 @@ export class Model {
   get missing(): string {
     switch (this.step) {
       case "save": return this.saved ? "" : "tick the box";
+      case "version": return this.shows === "known" ? "" : this.shows === "older" ? "bring it to 1.04, then choose 1.04" : "say what it shows";
       case "file": return this.file.is === "ready" ? "" : "choose KORG's file";
       case "mode": return this.usb.is === "ready" ? "" : "find the KP3+";
       case "send": return this.send.is === "done" ? "" : "send the firmware";
@@ -127,6 +130,11 @@ export class Model {
     this.tell();
   }
 
+  reads(v: "known" | "older") {
+    this.shows = v;
+    this.tell();
+  }
+
   async startDemo() {
     if (this.busy) return;
     this.ports?.close();
@@ -138,6 +146,7 @@ export class Model {
     this.demo = new DemoUnit(recipe, this.tell);
     this.file = { is: "none" };
     this.saved = false;
+    this.shows = "";
     this.begin("practice");
   }
   leaveDemo() {
@@ -146,6 +155,7 @@ export class Model {
     this.hurt = false;
     this.file = { is: "none" }; // the demo's file can never go to a real unit
     this.saved = false;
+    this.shows = "";
     this.step = "choose";
     this.tab = "Start";
     this.fresh();
@@ -195,9 +205,11 @@ export class Model {
       if (f.is === "ready") {
         this.wire = wire;
         this.usb = { is: "ready", version: f.version };
+        this.shows = "known";
       } else {
         await wire.close();
-        this.usb = { is: "bad", why: f.why };
+        this.usb = { is: "bad", why: f.why, older: !!f.older };
+        if (f.older) this.shows = "older"; // the unit knows better
       }
     } catch (e) {
       this.usb = { is: "bad", why: e instanceof WireError ? e.message : `Something went wrong in the page: ${(e as Error).message}` };

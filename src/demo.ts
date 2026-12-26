@@ -149,7 +149,7 @@ export const demoRecipe = () => (demoMade ??= (async () => {
   return { version: M1.version, file: await sha256(file), stock: await sha256(stock), result: await sha256(ours), edits };
 })());
 
-export type Trouble = "none" | "breaks" | "refuses" | "unfound";
+export type Trouble = "none" | "breaks" | "refuses" | "unfound" | "older";
 export type Power = "off" | "normal" | "update";
 export class DemoUnit {
   readonly flash = demoStock().slice(HEADER);
@@ -199,7 +199,9 @@ export class DemoUnit {
           this.trouble = "none";
           b = Uint8Array.of(((b[0] ?? 0) + 1) & 0xff, 0xf7);
         }
-        answers.push(...loader.transfer(b));
+        const said = loader.transfer(b);
+        if (this.trouble === "older") for (const a of said) if (a[6] === 3) a[8] = 2; // it says 1.02
+        answers.push(...said);
         this.changed();
       },
       receive: async () => answers.shift() ?? null,

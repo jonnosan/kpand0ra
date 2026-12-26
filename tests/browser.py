@@ -60,6 +60,15 @@ def to_send(page, first=False):
         check(page.locator('#next').is_disabled(), 'Next is shut until the box is ticked')
         page.check('#saved')
         page.click('#next')
+        page.check('#shows-older')
+        for way, word in (('windows', 'Device Manager'), ('mac', 'dmg')):
+            page.click(f'#older-{way}')
+            check(word in text(page, '#older') and 'must not be interrupted' in text(page, '#older'), f'an older unit: what to do on {way}')
+        page.click('#older-windows')
+        look(page, f'{TAG}-older')
+        check(page.locator('#next').is_disabled(), 'Next is shut for an older unit')
+        page.check('#shows-known')
+        page.click('#next')
         page.click('#demo-bad')
         page.wait_for_selector('#file-state .bad')
         page.click('#demo-file')
@@ -67,10 +76,13 @@ def to_send(page, first=False):
     else:
         page.click('#next')
         page.click('#next')
+        page.click('#next')
     page.click('#next')
 
 
 def journey(page, tag):
+    global TAG
+    TAG = tag
     look(page, f'{tag}-start')
     page.click('#demo')
     page.wait_for_selector('#demo-box')
@@ -81,6 +93,11 @@ def journey(page, tag):
     marks = sorted(e.get_attribute('data-mark') for e in page.query_selector_all('svg.unit [data-mark]'))
     check(marks == ['C', 'D', 'dc', 'power', 'sampling', 'usb'], 'the drawings mark the three buttons, and the three places on the back')
     page.click('#p-ipl')
+    page.select_option('#trouble', 'older')
+    page.click('#find')
+    page.wait_for_selector('#older')
+    check('1.02' in text(page, '#found') and page.locator('#next').is_disabled(), 'a unit that says 1.02 is not sent anything')
+    page.select_option('#trouble', 'none')
     page.click('#find')
     page.wait_for_selector('#found.good')
     look(page, f'{tag}-mode')
@@ -99,6 +116,7 @@ def journey(page, tag):
     for way, want in (('practice', 'without kpand0ra'), ('install', 'kpand0ra M1 answers')):
         if way == 'install':
             page.click('#now-install')
+            page.click('#next')
             page.click('#next')
             page.click('#next')
             page.click('#next')
@@ -134,6 +152,8 @@ def real(page):
     page.check('#way-install')
     page.click('#next')
     page.check('#saved')
+    page.click('#next')
+    page.check('#shows-known')
     page.click('#next')
     page.set_input_files('#pick', ZIP)
     page.wait_for_selector('#file-state .good')

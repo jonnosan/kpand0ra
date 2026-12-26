@@ -13,7 +13,7 @@ const PAUSE_MS = 20;
 export const RESTART = "Pull the power adapter out of the KP3+ (its Power button may do nothing in update mode), wait a few seconds, plug it in, and enter update mode again.";
 const AGAIN = `${RESTART} Then look for it again.`;
 
-export type Found = { is: "ready"; version: string } | { is: "no"; why: string };
+export type Found = { is: "ready"; version: string } | { is: "no"; why: string; /** it is older than what the page knows */ older?: boolean };
 /** Asks who is there and which version it has. Only 1.04 is taken: the first 8 KB of another version, its update mode, may differ, and the unit
  *  would then rewrite its own way back. */
 export async function identify(w: Wire): Promise<Found> {
@@ -28,7 +28,10 @@ export async function identify(w: Wire): Promise<Found> {
     const v = await ask(whichVersion());
     if (v?.is !== "version") return { is: "no", why: `It didn't say which version it has. ${AGAIN}` };
     if (v.version[0] !== KNOWN[0] || v.version[1] !== KNOWN[1])
-      return { is: "no", why: `This KP3+ has firmware ${versionText(v.version)}. The page only knows ${versionText(KNOWN)}: update it with KORG's own updater first.` };
+{
+      const older = v.version[0] < KNOWN[0] || (v.version[0] === KNOWN[0] && v.version[1] < KNOWN[1]);
+      return { is: "no", older, why: `This KP3+ has firmware ${versionText(v.version)}, and this page only knows ${versionText(KNOWN)}. No firmware was sent to it. ${older ? "What to do is below." : "Don't go on: the page would have to learn that version first."}` };
+    }
     return { is: "ready", version: versionText(v.version) };
   } catch (e) {
     if (e instanceof WireError) return { is: "no", why: `${e.message} ${AGAIN}` };

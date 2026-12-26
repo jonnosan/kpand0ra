@@ -3,7 +3,9 @@
 Put a small free add-on on a KORG KAOSS PAD KP3+ from the browser, and take it off again: <https://kpand0ra.jamtronix.com>. The add-on lets a computer look inside
 the unit while it plays. Everything can be tried first on a demo unit, with no KP3+.
 
-**UNTESTED ON A UNIT: neither the add-on nor this page's sending has been tried on a real KP3+ yet.** At your own risk.
+**UNTESTED ON A UNIT: neither the add-on nor this page's sending has been tried on a real KP3+ yet.** Only finding one in update mode has (Windows, 26 Dec 2026). At your own risk.
+
+It works with KORG's firmware 1.04. A KP3+ with an older version first needs KORG's own updater; the page says how.
 
 Not made, checked or endorsed by KORG; KORG, KAOSS PAD and KP3+ are theirs. None of their firmware is here: where our changes meet their file, the repo holds a
 place, a length and a SHA-256, and the owner brings the file.

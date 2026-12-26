@@ -7,7 +7,7 @@ async function ready(way: "practice" | "install" | "back" | "recover") {
   await m.startDemo();
   m.choose(way);
   m.next();
-  if (way !== "recover") { expect(m.missing).not.toBe(""); m.next(); expect(m.step).toBe("save"); m.tick(true); m.next(); }
+  if (way !== "recover") { expect(m.missing).not.toBe(""); m.next(); expect(m.step).toBe("save"); m.tick(true); m.next(); m.reads("older"); m.next(); expect(m.step).toBe("version"); m.reads("known"); m.next(); }
   m.next();
   expect(m.step).toBe("file");
   await m.pick(null);
@@ -102,3 +102,17 @@ it("stopping takes two clicks, and another file means finding the unit again", a
   await m.pick(null);
   expect(m.usb.is).toBe("none");
 }, 60_000);
+it("an older unit: nothing is sent, and the page knows what to say", async () => {
+  const m = await ready("install");
+  m.at("mode");
+  if (m.demo) m.demo.trouble = "older";
+  await m.find();
+  expect(m.usb).toMatchObject({ is: "bad", older: true });
+  expect(m.shows).toBe("older");
+  expect(m.missing).not.toBe("");
+  await m.sendIt();
+  expect(m.send).toEqual({ is: "none" });
+  if (m.demo) m.demo.trouble = "none"; // brought to 1.04 since
+  await m.find();
+  expect([m.usb.is, m.shows]).toEqual(["ready", "known"]);
+});

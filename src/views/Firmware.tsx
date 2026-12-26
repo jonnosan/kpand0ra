@@ -6,10 +6,11 @@ import { RESTART } from "../flasher.js";
 import type { Trouble } from "../demo.js";
 import type { Model, Step, Way } from "../model.js";
 import { Out, Troubles, Untested } from "./bits.js";
+import { KORG_PAGE, ZADIG } from "./links.js";
+import { Older } from "./Older.js";
 import { BackView, FrontView, TopView } from "./Unit.js";
 
-export const KORG_PAGE = "https://www.korg.com/us/support/download/software/0/124/3090/", ZADIG = "https://zadig.akeo.ie/";
-const NAMES: Record<Step, string> = { choose: "Choose", save: "Save what is yours", file: "KORG's file", mode: "Update mode", send: "Send", check: "Check" };
+const NAMES: Record<Step, string> = { choose: "Choose", save: "Save what is yours", version: "Its version", file: "KORG's file", mode: "Update mode", send: "Send", check: "Check" };
 const WAYS: readonly [Way, string, string][] = [
   ["practice", "Practice run: put KORG's own 1.04 on again", "Proves the lead, the driver and the way back before anything of ours is sent. Do this first."],
   ["install", "Put kpand0ra on", "KORG's 1.04 with our add-on. Your unit still shows 1.04 afterwards."],
@@ -22,7 +23,7 @@ function DemoBox({ app }: { app: Model }) {
   const d = app.demo;
   if (!d) return null;
   const power = (p: "off" | "normal" | "update", id: string, text: string) => <button class={`btn small ${d.power === p ? "lit" : ""}`} id={id} aria-pressed={d.power === p} disabled={app.busy} onClick={() => void d.press(p)}>{text}</button>;
-  const next: readonly [Trouble, string][] = [["none", "goes well"], ["unfound", "isn't found by the computer"], ["breaks", "breaks off at block 120"], ["refuses", "refuses block 31"]];
+  const next: readonly [Trouble, string][] = [["none", "goes well"], ["unfound", "isn't found by the computer"], ["breaks", "breaks off at block 120"], ["refuses", "refuses block 31"], ["older", "says it has firmware 1.02"]];
   return (
     <div class="card demo" id="demo-box">
       <h2>The demo unit <span class="mute">stands in for your KP3+. Its files are made up.</span></h2>
@@ -39,8 +40,8 @@ function Choose({ app }: { app: Model }) {
       <h2>What do you want to do? <Untested part="send" /></h2>
       {WAYS.map(([w, title, text]) => <label class="opt" key={w}><input type="radio" name="way" id={`way-${w}`} checked={app.way === w} onChange={() => app.choose(w)} /> <b>{title}</b><span>{text}</span></label>)}
       <table><tbody>
-        <tr><td>For</td><td>The KP3+ with firmware <b>1.04</b>. Not the KP3 or other KAOSS PADs. To see the version: hold TAP/RANGE and SAMPLING while you switch it on.</td></tr>
-        <tr><td>You need</td><td>its power adapter, a USB lead, and this computer with Chrome or Edge. About 15 minutes the first time.</td></tr>
+        <tr><td>For</td><td>The KP3+ with firmware <b>1.04</b>. Not the KP3 or other KAOSS PADs. An older version needs KORG's own update first: step 3 shows how.</td></tr>
+        <tr><td>You need</td><td>its power adapter, a USB lead, and this computer with Chrome or Edge. About 15 minutes the first time; more if it has an older version.</td></tr>
         <tr><td>Risk</td><td>If sending breaks off, the unit won't start until a firmware is sent whole. This page never changes the part that holds the update mode, so you should always be able to try again. At your own risk.</td></tr>
       </tbody></table>
     </>
@@ -55,6 +56,16 @@ const Save = ({ app }: { app: Model }) => (
     <ol><li>Hold SHIFT and press PROGRAM MEMORY 3 (SAVE).</li><li>Turn the PROGRAM/BPM knob to <b>ALL</b>, and press it.</li><li>Choose a file number with the knob, and press it. A number between <b>dashes</b> is free; one in <b>brackets</b> replaces the file that is there.</li><li>Choose <b>YES</b>, and press it. Wait for <b>End</b> on the display.</li><li>Take the card out.</li></ol>
     <p class="mute">To load it again later: SHIFT and PROGRAM MEMORY 2 (LOAD).</p>
     <label class="opt"><input type="checkbox" id="saved" checked={app.saved} onChange={(e) => app.tick(e.currentTarget.checked)} /> I've saved it, or there is nothing I want to keep</label>
+  </>
+);
+const Version = ({ app }: { app: Model }) => (
+  <>
+    <h2>Its version</h2>
+    <p>Look now, before you install anything on the computer. Switch the KP3+ off. Hold <b>TAP/RANGE</b> and <b>SAMPLING</b>, and press Power on the back. The display shows the version.</p>
+    <figure class="face"><TopView mark={{ tap: "", sampling: "" }} label="The top of the KP3+, with TAP/RANGE and SAMPLING, both on the right edge, marked" /><figcaption>Hold the two marked buttons</figcaption></figure>
+    <label class="opt"><input type="radio" name="shows" id="shows-known" checked={app.shows === "known"} onChange={() => app.reads("known")} /> <b>It shows 1.04</b></label>
+    <label class="opt"><input type="radio" name="shows" id="shows-older" checked={app.shows === "older"} onChange={() => app.reads("older")} /> <b>It shows something older</b><span>such as 1.02</span></label>
+    {app.shows === "older" && <Older found={false} />}
   </>
 );
 function File({ app }: { app: Model }) {
@@ -88,7 +99,7 @@ function Mode({ app }: { app: Model }) {
   const u = app.usb, windows = /Windows/.test(navigator.userAgent), [all, setAll] = useState(windows);
   return (
     <>
-      <h2>Update mode <Untested part="find" /></h2>
+      <h2>Update mode <Untested part="send" /></h2>
       <h3>1. The unit</h3>
       <ol><li>Switch the KP3+ off. If its Power button does nothing, pull the power adapter out and wait a few seconds. On its back, plug in the power adapter (<b>1</b>), and the USB lead (<b>2</b>) straight into the computer, without a hub.</li><li>On top, hold <b>SAMPLING</b> and <b>SAMPLE BANK C</b> and <b>D</b>. Still holding them, press Power (<b>3</b>) on the back. The display shows <b>IPL</b>.</li></ol>
       <figure><BackView mark={{ dc: "1", usb: "2", power: "3" }} label="The back of the KP3+. From the left: Power, DC 9V, MIDI OUT and IN, USB, CONNECTION, LINE OUT, LINE IN" /><figcaption>The back</figcaption></figure>
@@ -106,6 +117,7 @@ function Mode({ app }: { app: Model }) {
       <div class="row"><button class="btn main" id="find" disabled={app.busy || (!app.demo && !app.canUsb)} onClick={() => void app.find()}>{u.is === "looking" ? "Looking…" : "Find my KP3+…"}</button>
         <span class="mute">Your browser lists it as KP3+ Version up mode.</span>
         <span role="status" id="found" class={u.is === "ready" ? "good" : u.is === "bad" ? "bad" : ""}>{u.is === "ready" ? `✓ A KP3+ in update mode, firmware ${u.version}` : u.is === "bad" ? u.why : ""}</span></div>
+      {u.is === "bad" && u.older && <Older found />}
       {!app.demo && !app.canUsb && <p class="bad">This browser can't do it. Use Chrome or Edge on a computer.</p>}
     </>
   );
@@ -160,7 +172,7 @@ function Check({ app }: { app: Model }) {
     </>
   );
 }
-const STEPS = { choose: Choose, save: Save, file: File, mode: Mode, send: Send, check: Check };
+const STEPS = { choose: Choose, save: Save, version: Version, file: File, mode: Mode, send: Send, check: Check };
 
 export function FirmwareView({ app }: { app: Model }) {
   const Now = STEPS[app.step], here = app.steps.indexOf(app.step), last = here === app.steps.length - 1;
