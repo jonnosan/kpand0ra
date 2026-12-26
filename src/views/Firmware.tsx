@@ -50,7 +50,8 @@ const Save = ({ app }: { app: Model }) => (
     <h2>Save what is yours</h2>
     <p><b>Samples in the unit are lost whenever it is switched off</b>, and you will have to switch it off. We haven't yet checked on a unit that your PROGRAM MEMORY settings come through an update either.</p>
     <p>To save everything, with an SD card in the unit:</p>
-    <ol><li>Hold SHIFT and press PROGRAM MEMORY 3 (SAVE).</li><li>Turn the PROGRAM/BPM knob to <b>ALL</b>, and press it.</li><li>Choose a file number with the knob, and press it.</li><li>Choose <b>YES</b>, and press it. Wait for <b>End</b> on the display.</li><li>Take the card out.</li></ol>
+    <ol><li>Hold SHIFT and press PROGRAM MEMORY 3 (SAVE).</li><li>Turn the PROGRAM/BPM knob to <b>ALL</b>, and press it.</li><li>Choose a file number with the knob, and press it. A number between <b>dashes</b> is free; one in <b>brackets</b> replaces the file that is there.</li><li>Choose <b>YES</b>, and press it. Wait for <b>End</b> on the display.</li><li>Take the card out.</li></ol>
+    <p class="mute">To load it again later: SHIFT and PROGRAM MEMORY 2 (LOAD).</p>
     <label class="opt"><input type="checkbox" id="saved" checked={app.saved} onChange={(e) => app.tick(e.currentTarget.checked)} /> I've saved it, or there is nothing I want to keep</label>
   </>
 );
@@ -87,12 +88,12 @@ function Mode({ app }: { app: Model }) {
     <>
       <h2>Update mode <Untested part="find" /></h2>
       <h3>1. The unit</h3>
-      <ol><li>Switch the KP3+ off. Plug in its power adapter, and the USB lead straight into the computer, without a hub.</li><li>Hold <b>SAMPLING</b> and <b>SAMPLE BANK C</b> and <b>D</b>, and switch it on. Its display shows:</li></ol>
+      <ol><li>Switch the KP3+ off. If its Power button does nothing, pull the power adapter out and wait a few seconds. Plug in its power adapter, and the USB lead straight into the computer, without a hub.</li><li>Hold <b>SAMPLING</b> and <b>SAMPLE BANK C</b> and <b>D</b>, and switch it on. Its display shows:</li></ol>
       <Lamp text="IPL" />
       <details open={all} onToggle={(e) => setAll(e.currentTarget.open)}>
         <summary><h3>2. Windows, the first time only</h3></summary>
         <p>Windows needs a driver for this mode, and will ask for an administrator's OK. Leave the unit on, showing IPL.</p>
-        <ol><li>Get <Out href={ZADIG}>Zadig</Out> (free) and open it. Look for <b>KP3+ Version up mode</b> in its list. Only if it isn't there: Options &gt; <b>List All Devices</b>.</li><li>Choose it, and check that its USB ID is <b>0944 1001</b>. <b>If you don't see exactly that number, stop</b>: another device would lose its driver.</li><li>Choose <b>WinUSB</b> as the new driver, then Install Driver (or Replace Driver).</li></ol>
+        <ol><li>Get <Out href={ZADIG}>Zadig</Out> (free) and open it. Look for <b>KP3+ Version up mode</b> in its list. Only if it isn't there: Options &gt; <b>List All Devices</b>; it may then be called KORG USB Version Up Device.</li><li>Choose it, and check that its USB ID is <b>0944 1001</b>. <b>If you don't see exactly that number, stop</b>: another device would lose its driver.</li><li>Choose <b>WinUSB</b> as the new driver, then Install Driver (or Replace Driver).</li></ol>
         <p class="mute">KORG's own updater can't use the unit on this computer until you take that driver off again: with the unit connected and showing IPL, open Device Manager, right-click KP3+ Version up mode, Uninstall device, and tick the box that deletes the driver. Your KP3+ in normal use isn't touched by it.</p>
       </details>
       {!windows && <p class="mute">On a Mac no driver should be needed.</p>}
@@ -111,12 +112,12 @@ function Send({ app }: { app: Model }) {
     <>
       <h2>Send it <Untested part="send" /></h2>
       {s.is === "none" && <p>Ready to send <b id="what">{what}</b> to the unit, which says it has 1.04.</p>}
-      <p class="warn">Don't unplug anything, close this tab or let the computer sleep until the display shows <b>End</b>.</p>
+      {s.is !== "failed" && <p class="warn">Don't unplug anything, close this tab or let the computer sleep until the display shows <b>End</b>. Keep this tab in front: it is slower behind others.</p>}
       <div class="row">
         {(s.is === "none" || s.is === "running") && <button class="btn main" id="send" disabled={app.busy || app.usb.is !== "ready"} onClick={() => void app.sendIt()}>{s.is === "running" ? "Sending…" : `Send ${what}`}</button>}
         {s.is === "running" && !app.stopping && <button class="btn" id="stop" onClick={() => app.stop(null)}>Stop…</button>}
       </div>
-      {s.is === "running" && app.stopping && <div class="warn" id="sure"><p>{s.confirmed < FIRST_WRITTEN && app.unhurt ? "Nothing has been changed yet." : "If you stop now, the unit won't start until a firmware is sent whole."}</p>
+      {s.is === "running" && app.stopping && <div class="warn" id="sure"><p>{s.confirmed < FIRST_WRITTEN && app.unhurt ? "This attempt has changed nothing yet." : "If you stop now, the unit won't start until a firmware is sent whole."}</p>
         <div class="row"><button class="btn main" id="keep" onClick={() => app.stop(false)}>Keep going</button><button class="btn" id="stop-sure" onClick={() => app.stop(true)}>Stop it</button></div></div>}
       <progress max={256} value={done} aria-label="Blocks confirmed" />
       <div role="status" id="send-state">
@@ -124,7 +125,7 @@ function Send({ app }: { app: Model }) {
         {s.is === "running" && <p>Block {s.confirmed} of 256 confirmed</p>}
         {s.is === "done" && <p class="good">✓ All 256 blocks confirmed. The display should show <b>End</b>.</p>}
         {s.is === "failed" && <><p class="bad">{s.why} {s.confirmed > 0 && `${s.confirmed} of 256 blocks were confirmed.`}</p>
-          <p>{app.unhurt ? "Nothing in the unit was changed. " : "The unit won't start normally now, but its update mode is untouched. "}Nothing is being sent any more, so it is safe to go on like this: {RESTART} Then send from the start.</p>
+          <p>{app.unhurt ? "This attempt changed nothing in the unit. " : "The unit won't start normally now, but its update mode is untouched. "}Nothing is being sent any more, so it is safe to pull the adapter. {!s.why.includes(RESTART) && `${RESTART} `}Then send from the start.</p>
           <button class="btn main" id="again" onClick={() => app.at("mode")}>Back to update mode</button></>}
       </div>
     </>

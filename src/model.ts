@@ -62,7 +62,7 @@ export class Model {
   get recipe(): Promise<Recipe> {
     return this.demo ? demoRecipe() : Promise.resolve(M1);
   }
-  /** Whether the page may say that nothing in the unit was changed. */
+  /** Whether the page may say that this attempt changed nothing. Not more: a reload forgets what an earlier one did. */
   get unhurt() {
     return !this.hurt && this.way !== "recover" && !(this.send.is === "failed" && this.send.written);
   }
@@ -235,7 +235,7 @@ export class Model {
     this.stopper = null;
     globalThis.document?.removeEventListener("visibilitychange", again);
     await (lock as { release(): Promise<void> } | null)?.release().catch(() => undefined);
-    await this.drop(); // also after a failure: only switching off and on brings the unit back to a known state
+    await this.drop(); // also after a failure: only taking its power away brings the unit back to a known state
     this.tell();
   }
   /** Asked for once, then said again. */
