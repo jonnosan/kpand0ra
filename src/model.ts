@@ -321,7 +321,7 @@ export class Model {
     this.answeredOn = this.portNames();
     this.compared = { is: "none" };
     this.tell();
-    const unit = new Unit(this.logged(p), this.demo ? 60 : 1_000);
+    const port = this.logged(p), unit = new Unit(port, this.demo ? 60 : 1_000);
     try {
       this.check = await unit.who();
       if (this.check.is !== "silent") this.hurt = false; // it runs
@@ -330,13 +330,14 @@ export class Model {
       this.said = (e as Error).message;
     } finally {
       unit.close();
+      port.close(); // the log's ear, not the port itself
     }
     this.tell();
   }
   async compare() {
     const p = this.midi();
     if (this.busy || !p || this.file.is !== "ready") return;
-    const image = this.file.ours, unit = new Unit(this.logged(p), 1_000);
+    const image = this.file.ours, port = this.logged(p), unit = new Unit(port, 1_000);
     this.reader = new AbortController();
     this.compared = { is: "running", done: 0 };
     this.tell();
@@ -353,6 +354,7 @@ export class Model {
       this.compared = this.reader.signal.aborted ? { is: "none" } : { is: "bad", why: (e as Error).message };
     } finally {
       unit.close();
+      port.close(); // the log's ear, not the port itself
     }
     this.tell();
   }

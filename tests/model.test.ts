@@ -205,6 +205,7 @@ it("switching the unit off, which takes its MIDI port away, doesn't take its ans
   expect(m.ports?.link).toBe("open");
   await m.ask(); // nobody answers here
   expect(m.check).toEqual({ is: "silent" });
+  expect((m.ports as unknown as { ears: Set<unknown> }).ears.size, "nobody still listens: the log would have every later answer twice").toBe(0);
   m.check = { is: "original" };
   map.delete("a"); await change();
   expect(m.ports?.link).toBe("unplugged");

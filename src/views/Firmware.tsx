@@ -40,7 +40,7 @@ function Choose({ app }: { app: Model }) {
   return (
     <>
       <h2>What do you want to do? <Untested part="send" /></h2>
-      {WAYS.map(([w, title, text]) => <label class="opt" key={w}><input type="radio" name="way" id={`way-${w}`} checked={app.way === w} onChange={() => app.choose(w)} /> <b>{title}</b><span>{text}</span></label>)}
+      {WAYS.map(([w, title, text]) => <label class="opt" key={w}><input type="radio" name="way" id={`way-${w}`} checked={app.way === w} onChange={() => app.choose(w)} /> <b>{title}</b> {(w === "practice" || w === "back") && <Untested part="back" />}<span>{text}</span></label>)}
       <table><tbody>
         <tr><td>For</td><td>The KP3+ with firmware <b>1.04</b>. Not the KP3 or other KAOSS PADs. One with 1.02 is brought to 1.04 first: the fourth choice.</td></tr>
         <tr><td>You need</td><td>its power adapter, a USB lead, and this computer with Chrome or Edge. About 15 minutes the first time; more if it has an older version.</td></tr>
@@ -146,7 +146,7 @@ function Send({ app }: { app: Model }) {
   const what = app.puts === "ours" ? "KORG's 1.04 with kpand0ra" : "KORG's own 1.04";
   return (
     <>
-      <h2>Send it <Untested part="send" /></h2>
+      <h2>Send it <Untested part={app.way === "install" ? "send" : app.way === "raise" ? "raise" : app.way === "recover" ? "recover" : "back"} /></h2>
       {s.is === "none" && <p>Ready to send <b id="what">{what}</b> to the unit, which says it has {app.usb.is === "ready" ? app.usb.version : "1.04"}.</p>}
       {app.way === "raise" && s.is !== "failed" && s.is !== "done" && <p class="warn"><b>The unit's power must not fail, above all at the end.</b> Use a wall socket nobody will knock, and keep the computer on its charger. When the count is nearly at the end, the unit rewrites its update mode. Its display may then show 4000, stand still or go partly dark. <b>That is the moment not to touch it:</b> wait for End.</p>}
       {s.is !== "failed" && <p class="warn">Don't unplug anything, close this tab or let the computer sleep until the display shows <b>End</b>. Keep this tab in front: it is slower behind others.</p>}
@@ -158,7 +158,7 @@ function Send({ app }: { app: Model }) {
         <div class="row"><button class="btn main" id="keep" onClick={() => app.stop(false)}>Keep going</button><button class="btn" id="stop-sure" onClick={() => app.stop(true)}>Stop it</button></div></div>}
       <progress max={256} value={done} aria-label="Blocks confirmed" />
       <div role="status" id="send-state">
-        {s.is === "none" && <p class="mute">256 blocks. The unit confirms each one before the next is sent. KORG says it takes several minutes. The display counts up from 0200 to 3FC0, then shows End.</p>}
+        {s.is === "none" && <p class="mute">256 blocks. The unit confirms each one before the next is sent. It took about a minute on our unit. The display counts up from 0200 to 3FC0, then shows End.</p>}
         {s.is === "running" && <p>Block {s.confirmed} of 256 confirmed</p>}
         {s.is === "done" && <p class="good">✓ All 256 blocks confirmed. The display should show <b>End</b>.</p>}
         {app.held && s.is === "failed" && <div class="warn" id="keep-on"><p class="bad">{s.why}</p>
