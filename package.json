@@ -1,0 +1,26 @@
+{
+  "name": "kpand0ra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Puts our add-on firmware on a KORG KAOSS PAD KP3+ from the browser, and takes it off. Not made or endorsed by KORG.",
+  "license": "MIT",
+  "author": "Jonno Downes",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build && npm run single",
+    "single": "node tools/single.mjs",
+    "browser": "uv run --no-project --with playwright python tests/browser.py",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

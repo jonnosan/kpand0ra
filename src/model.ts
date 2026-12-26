@@ -1,0 +1,298 @@
+/** What the page knows and does. Views only draw it. */
+import { Log } from "../kit/src/core/log.js";
+import { MidiPorts, midiSupport, requestMidi } from "../kit/src/core/midi.js";
+import { tap, type Port } from "../kit/src/core/port.js";
+import { demoRecipe, demoStock, DemoUnit } from "./demo.js";
+import { describer } from "./describe.js";
+import { build, M1, openFile, type Recipe } from "./firmware.js";
+import { flash, identify, type Outcome } from "./flasher.js";
+import { Unit, type Heard } from "./monitor.js";
+import { openUsb, tapWire, usbOf, WireError, type Wire } from "./wire.js";
+
+export type Tab = "Start" | "Firmware" | "Log" | "Help";
+export type Way = "practice" | "install" | "back" | "recover";
+export type Step = "choose" | "save" | "file" | "mode" | "send" | "check";
+export const stepsOf = (w: Way): readonly Step[] => (w === "recover" ? ["choose", "file", "mode", "send", "check"] : ["choose", "save", "file", "mode", "send", "check"]);
+
+export type FileState = { is: "none" } | { is: "checking" } | { is: "bad"; why: string } | { is: "ready"; stock: Uint8Array; ours: Uint8Array };
+export type UsbState = { is: "none" } | { is: "looking" } | { is: "bad"; why: string } | { is: "ready"; version: string };
+export type SendState = { is: "none" } | { is: "running"; confirmed: number } | Outcome;
+export type CheckState = { is: "none" } | { is: "asking" } | Heard;
+export type CompareState = { is: "none" } | { is: "running"; done: number } | { is: "same" } | { is: "bad"; why: string };
+
+export class Model {
+  tab: Tab = "Start";
+  way: Way = "practice";
+  step: Step = "choose";
+  saved = false;
+  file: FileState = { is: "none" };
+  usb: UsbState = { is: "none" };
+  send: SendState = { is: "none" };
+  check: CheckState = { is: "none" };
+  compared: CompareState = { is: "none" };
+  /** the owner has asked to stop, and must say it again */
+  stopping = false;
+  demo: DemoUnit | null = null;
+  ports: MidiPorts | null = null;
+  said = "";
+  readonly log = new Log(describer());
+  readonly canUsb = !!usbOf();
+  readonly canMidi = midiSupport().ok;
+  private wire: Wire | null = null;
+  private stopper: AbortController | null = null;
+  private reader: AbortController | null = null;
+  private listeners = new Set<() => void>();
+  /** @param usb the browser's, or a test's */
+  constructor(private readonly usbApi = usbOf()) {}
+
+  subscribe(fn: () => void) {
+    this.listeners.add(fn);
+    return () => void this.listeners.delete(fn);
+  }
+  tell = () => this.listeners.forEach((l) => l());
+
+  get busy() {
+    return this.send.is === "running" || this.usb.is === "looking" || this.check.is === "asking" || this.compared.is === "running";
+  }
+  get steps() {
+    return stepsOf(this.way);
+  }
+  get recipe(): Promise<Recipe> {
+    return this.demo ? demoRecipe() : Promise.resolve(M1);
+  }
+  /** which firmware this way puts on */
+  get puts(): "ours" | "stock" {
+    return this.way === "install" ? "ours" : "stock";
+  }
+  /** why Next is shut, or "" */
+  get missing(): string {
+    switch (this.step) {
+      case "save": return this.saved ? "" : "tick the box";
+      case "file": return this.file.is === "ready" ? "" : "choose KORG's file";
+      case "mode": return this.usb.is === "ready" ? "" : "find the KP3+";
+      case "send": return this.send.is === "done" ? "" : "send the firmware";
+      default: return "";
+    }
+  }
+
+  go(tab: Tab) {
+    this.tab = tab;
+    this.tell();
+  }
+  choose(way: Way) {
+    if (this.busy) return;
+    this.way = way;
+    this.fresh();
+  }
+  /** Everything about the unit is asked again; the file stays. */
+  private fresh() {
+    void this.drop();
+    this.send = { is: "none" };
+    this.check = { is: "none" };
+    this.compared = { is: "none" };
+    this.tell();
+  }
+  at(step: Step) {
+    const all = this.steps, to = all.indexOf(step), from = all.indexOf(this.step);
+    if (this.busy || to < 0 || to > from) return; // forward only by Next
+    this.step = step;
+    this.tell();
+  }
+  next() {
+    const n = this.steps[this.steps.indexOf(this.step) + 1];
+    if (this.busy || this.missing || !n) return;
+    this.step = n;
+    this.tell();
+  }
+  begin(way: Way) {
+    if (this.busy) return;
+    this.tab = "Firmware";
+    this.step = "choose";
+    this.choose(way);
+  }
+  /** Straight to the last step: a unit that runs is asked over MIDI, and nothing is sent to its update mode. */
+  onlyAsk() {
+    if (this.busy) return;
+    this.step = "check";
+    this.tell();
+  }
+  tick(on: boolean) {
+    this.saved = on;
+    this.tell();
+  }
+
+  async startDemo() {
+    if (this.busy) return;
+    this.ports?.close();
+    this.ports = null;
+    const recipe = await demoRecipe();
+    this.demo = new DemoUnit(recipe, this.tell);
+    this.file = { is: "none" };
+    this.saved = false;
+    this.begin("practice");
+  }
+  leaveDemo() {
+    if (this.busy) return;
+    this.demo = null;
+    this.file = { is: "none" }; // the demo's file can never go to a real unit
+    this.saved = false;
+    this.step = "choose";
+    this.tab = "Start";
+    this.fresh();
+  }
+
+  async pick(bytes: Uint8Array | null) {
+    if (this.busy) return;
+    const demo = this.demo;
+    this.file = { is: "checking" };
+    void this.drop(); // what was found was found for another file
+    this.tell();
+    let now: FileState;
+    try {
+      const r = await this.recipe, g = await openFile(bytes ?? demoStock(), r);
+      now = g.is === "stock" ? { is: "ready", stock: g.image, ours: await build(g.image, r) } : { is: "bad", why: g.why };
+    } catch (e) {
+      now = { is: "bad", why: (e as Error).message };
+    }
+    if (this.demo !== demo) return;
+    this.file = now;
+    this.tell();
+  }
+  /** What will be sent. */
+  image(): Uint8Array | null {
+    return this.file.is === "ready" ? (this.puts === "ours" ? this.file.ours : this.file.stock) : null;
+  }
+
+  private async drop() {
+    const w = this.wire;
+    this.wire = null;
+    this.usb = { is: "none" };
+    await w?.close();
+  }
+  async find() {
+    if (this.busy) return;
+    await this.drop();
+    this.usb = { is: "looking" };
+    this.send = { is: "none" };
+    this.tell();
+    try {
+      const raw = this.demo ? this.demo.wire() : this.usbApi ? await openUsb(this.usbApi) : null;
+      if (!raw) {
+        this.usb = { is: "bad", why: this.demo ? "Nothing was found. Is IPL on the display?" : "Nothing was chosen. If the browser's list was empty: is IPL on the display, and is the lead straight into the computer?" };
+        return this.tell();
+      }
+      const wire = tapWire(raw, (d, m) => this.log.add(d, m)), f = await identify(wire);
+      if (f.is === "ready") {
+        this.wire = wire;
+        this.usb = { is: "ready", version: f.version };
+      } else {
+        await wire.close();
+        this.usb = { is: "bad", why: f.why };
+      }
+    } catch (e) {
+      this.usb = { is: "bad", why: e instanceof WireError ? e.message : `Something went wrong in the page: ${(e as Error).message}` };
+    }
+    this.tell();
+  }
+
+  async sendIt() {
+    const wire = this.wire, image = this.image();
+    if (this.busy || !wire || !image || this.usb.is !== "ready") return;
+    this.stopper = new AbortController();
+    this.stopping = false;
+    this.send = { is: "running", confirmed: 0 };
+    this.check = { is: "none" };
+    this.compared = { is: "none" };
+    this.tell();
+    let lock: { release(): Promise<void> } | null = null;
+    try {
+      lock = await (navigator as { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").catch(() => null) ?? null;
+      const r = await this.recipe;
+      this.send = await flash(wire, image, {
+        allowed: [this.puts === "ours" ? r.result : r.stock], signal: this.stopper.signal,
+        progress: (confirmed) => ((this.send = { is: "running", confirmed }), this.tell()),
+      });
+    } catch (e) {
+      const confirmed = this.send.is === "running" ? this.send.confirmed : 0;
+      this.send = { is: "failed", confirmed, written: true, stopped: false, why: `Something went wrong in the page: ${(e as Error).message}` };
+    }
+    this.stopping = false;
+    this.stopper = null;
+    await lock?.release().catch(() => undefined);
+    await this.drop(); // also after a failure: only switching off and on brings the unit back to a known state
+    this.tell();
+  }
+  /** Asked for once, then said again. */
+  stop(sure: boolean | null) {
+    if (this.send.is !== "running") return;
+    if (sure) this.stopper?.abort();
+    this.stopping = sure !== false;
+    this.tell();
+  }
+
+  async connectMidi() {
+    try {
+      this.ports ??= new MidiPorts(await requestMidi());
+      this.ports.watch(() => ((this.check = this.check.is === "asking" ? this.check : { is: "none" }), this.tell()));
+      this.said = "";
+    } catch {
+      this.said = "The browser didn't allow MIDI. Allow it beside the page's address, then try again.";
+    }
+    this.tell();
+  }
+  private midi(): Port | null {
+    const p = this.demo ? this.demo.port() : this.ports?.link === "open" ? this.ports.port : null;
+    return p;
+  }
+  async ask() {
+    const p = this.midi();
+    if (this.busy || !p) return;
+    this.check = { is: "asking" };
+    this.compared = { is: "none" };
+    this.tell();
+    const unit = new Unit(this.logged(p), this.demo ? 60 : 1_000);
+    try {
+      this.check = await unit.who();
+    } catch (e) {
+      this.check = { is: "silent" };
+      this.said = (e as Error).message;
+    } finally {
+      unit.close();
+    }
+    this.tell();
+  }
+  async compare() {
+    const p = this.midi();
+    if (this.busy || !p || this.file.is !== "ready") return;
+    const image = this.file.ours, unit = new Unit(this.logged(p), 1_000);
+    this.reader = new AbortController();
+    this.compared = { is: "running", done: 0 };
+    this.tell();
+    try {
+      let last = 0;
+      const why = await unit.compare(image, (done) => {
+        if (done - last < 4096 && done < image.length) return;
+        last = done;
+        this.compared = { is: "running", done };
+        this.tell();
+      }, this.reader.signal);
+      this.compared = why ? { is: "bad", why } : { is: "same" };
+    } catch (e) {
+      this.compared = this.reader.signal.aborted ? { is: "none" } : { is: "bad", why: (e as Error).message };
+    } finally {
+      unit.close();
+    }
+    this.tell();
+  }
+  stopCompare() {
+    this.reader?.abort(new Error("stopped"));
+  }
+  /** `tap` would close the port with itself; the port is kept for the next question. */
+  private logged(p: Port): Port {
+    return tap({ ...p, name: p.name, send: (m, at) => p.send(m, at), listen: (f) => p.listen(f), close: () => undefined }, (d, m) => this.log.add(d, m));
+  }
+  get firmware(): string {
+    const u = this.demo ? "demo unit, " : "";
+    return u + (this.check.is === "ours" ? "1.04-M1" : this.check.is === "original" ? "KORG's own" : this.usb.is === "ready" ? `${this.usb.version}, in update mode` : "not known");
+  }
+}

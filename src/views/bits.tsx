@@ -1,0 +1,24 @@
+import type { ComponentChildren } from "preact";
+import type { Report } from "../../kit/src/core/report.js";
+import type { Model } from "../model.js";
+import { TRIED, type Part } from "../tried.js";
+
+/** The name, with a zero that has a clear line through it (drawn in style.css, since fonts differ). */
+export const Wordmark = () => <span class="wm" role="img" aria-label="kpand0ra">kpand<i>0</i>ra</span>;
+export const REPO = "jonnosan/kpand0ra";
+export const SOURCES = { firmware: `https://github.com/${REPO}/tree/main/firmware`, page: `https://github.com/${REPO}` };
+export const reportOf = (app: Model): Report => ({ repo: REPO, page: `kpand0ra ${__VERSION__}`, firmware: app.firmware });
+export const Untested = ({ part }: { part: Part }) => (TRIED[part].unit ? null : <span class="untested">UNTESTED ON A UNIT</span>);
+export const Out = ({ href, children }: { href: string; children: ComponentChildren }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+
+export const TROUBLES: readonly [string, string][] = [
+  ["The display stays dark, or the unit won't start", "Hold SAMPLING and SAMPLE BANK C and D while you switch it on. If it shows IPL, send KORG's 1.04."],
+  ["Err and a digit", "It refused something. Switch it off, enter update mode, and send again from the start."],
+  ["The page can't find it", "Is IPL on the display? Is the lead straight into the computer, without a hub? On Windows: has it got the WinUSB driver? Is KORG's updater closed?"],
+  ["It was found, but doesn't answer", "Something is left over from an update that broke off. Switch it off, and enter update mode again."],
+  ["It works, but doesn't answer the page's questions", "It must be on without any keys held. Its MIDI filter for System Exclusive must be ENA. Both MIDI directions must be connected, or its USB lead. No other program may have the MIDI port."],
+  ["It shows no IPL at all", "This page can't help any further: the unit needs service."],
+];
+export const Troubles = () => (
+  <table id="troubles"><tbody><tr><th>You see</th><th>Try</th></tr>{TROUBLES.map(([see, what]) => <tr key={see}><td>{see}</td><td>{what}</td></tr>)}</tbody></table>
+);

@@ -1,0 +1,11 @@
+/** What was tried and how, for every label on the page: the only table of it. A row becomes true only after that part was done on a real KP3+
+ *  THROUGH THIS PAGE. The demo unit and the emulator don't count. */
+export const TRIED = {
+  build: { part: "Making the firmware from KORG's file", unit: false, how: "The file it makes is byte for byte the one our build script makes. Never on a KP3+" },
+  find: { part: "Finding a KP3+ in update mode, on Windows and on a Mac", unit: false, how: "On the demo unit, whose update mode answers as the KP3+'s own code did in an emulator" },
+  send: { part: "Sending: a practice run, our add-on, going back", unit: false, how: "Every step, with failures, on the demo unit. The KP3+'s own update code took the same messages in an emulator" },
+  addon: { part: "The add-on at work", unit: false, how: "Over a thousand messages in an emulator, damaged ones too" },
+  check: { part: "Asking the unit, and comparing its firmware with the file", unit: false, how: "On the demo unit" },
+  recover: { part: "When it doesn't start any more", unit: false, how: "On the demo unit" },
+} as const;
+export type Part = keyof typeof TRIED;
