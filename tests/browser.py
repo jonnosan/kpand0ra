@@ -78,6 +78,8 @@ def journey(page, tag):
     to_send(page, True)
     page.click('#find')
     page.wait_for_selector('#found.bad')
+    marks = sorted(e.get_attribute('data-mark') for e in page.query_selector_all('svg.unit [data-mark]'))
+    check(marks == ['C', 'D', 'dc', 'power', 'sampling', 'usb'], 'the drawings mark the three buttons, and the three places on the back')
     page.click('#p-ipl')
     page.click('#find')
     page.wait_for_selector('#found.good')

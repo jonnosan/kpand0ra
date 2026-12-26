@@ -1,5 +1,6 @@
 import type { Model } from "../model.js";
 import { Untested, Wordmark } from "./bits.js";
+import { TopView } from "./Unit.js";
 
 export function StartView({ app }: { app: Model }) {
   const mine = [
@@ -14,9 +15,11 @@ export function StartView({ app }: { app: Model }) {
   );
   return (
     <>
+      <div class="hero"><div>
       <h1 class="name"><Wordmark /></h1>
       <h2 class="lead">Open up your KORG KAOSS PAD KP3+</h2>
       <p class="intro mute">A small free add-on to its firmware 1.04 that lets a computer look inside the unit while it plays, and this page to put it on and take it off.</p>
+      </div><TopView label="A KORG KAOSS PAD KP3+ from above" /></div>
       {!app.canUsb && <p id="no-usb"><b>This browser can't reach a KP3+ in update mode.</b> That needs Chrome or Edge on a computer. The demo works here.</p>}
       <div class="three">{app.canUsb ? [...mine, demo] : [demo, ...mine]}</div>
       <p class="mute">Not made or endorsed by KORG. At your own risk.</p>

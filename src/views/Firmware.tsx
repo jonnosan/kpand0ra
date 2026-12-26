@@ -6,6 +6,7 @@ import { RESTART } from "../flasher.js";
 import type { Trouble } from "../demo.js";
 import type { Model, Step, Way } from "../model.js";
 import { Out, Troubles, Untested } from "./bits.js";
+import { BackView, FrontView, TopView } from "./Unit.js";
 
 export const KORG_PAGE = "https://www.korg.com/us/support/download/software/0/124/3090/", ZADIG = "https://zadig.akeo.ie/";
 const NAMES: Record<Step, string> = { choose: "Choose", save: "Save what is yours", file: "KORG's file", mode: "Update mode", send: "Send", check: "Check" };
@@ -50,6 +51,7 @@ const Save = ({ app }: { app: Model }) => (
     <h2>Save what is yours</h2>
     <p><b>Samples in the unit are lost whenever it is switched off</b>, and you will have to switch it off. We haven't yet checked on a unit that your PROGRAM MEMORY settings come through an update either.</p>
     <p>To save everything, with an SD card in the unit:</p>
+    <figure><FrontView mark={{ card: "" }} label="The front edge of the KP3+, with the SD card slot in the middle marked" /><figcaption>The front edge: the SD card slot</figcaption></figure>
     <ol><li>Hold SHIFT and press PROGRAM MEMORY 3 (SAVE).</li><li>Turn the PROGRAM/BPM knob to <b>ALL</b>, and press it.</li><li>Choose a file number with the knob, and press it. A number between <b>dashes</b> is free; one in <b>brackets</b> replaces the file that is there.</li><li>Choose <b>YES</b>, and press it. Wait for <b>End</b> on the display.</li><li>Take the card out.</li></ol>
     <p class="mute">To load it again later: SHIFT and PROGRAM MEMORY 2 (LOAD).</p>
     <label class="opt"><input type="checkbox" id="saved" checked={app.saved} onChange={(e) => app.tick(e.currentTarget.checked)} /> I've saved it, or there is nothing I want to keep</label>
@@ -88,8 +90,9 @@ function Mode({ app }: { app: Model }) {
     <>
       <h2>Update mode <Untested part="find" /></h2>
       <h3>1. The unit</h3>
-      <ol><li>Switch the KP3+ off. If its Power button does nothing, pull the power adapter out and wait a few seconds. Plug in its power adapter, and the USB lead straight into the computer, without a hub.</li><li>Hold <b>SAMPLING</b> and <b>SAMPLE BANK C</b> and <b>D</b>, and switch it on. Its display shows:</li></ol>
-      <Lamp text="IPL" />
+      <ol><li>Switch the KP3+ off. If its Power button does nothing, pull the power adapter out and wait a few seconds. On its back, plug in the power adapter (<b>1</b>), and the USB lead (<b>2</b>) straight into the computer, without a hub.</li><li>On top, hold <b>SAMPLING</b> and <b>SAMPLE BANK C</b> and <b>D</b>. Still holding them, press Power (<b>3</b>) on the back. The display shows <b>IPL</b>.</li></ol>
+      <figure><BackView mark={{ dc: "1", usb: "2", power: "3" }} label="The back of the KP3+. From the left: Power, DC 9V, MIDI OUT and IN, USB, CONNECTION, LINE OUT, LINE IN" /><figcaption>The back</figcaption></figure>
+      <figure class="face"><TopView display="IPL" mark={{ sampling: "", C: "", D: "" }} label="The top of the KP3+, with SAMPLING (right edge) and SAMPLE BANK C and D (bottom row) marked, and IPL on the display" /><figcaption>The top: hold the three marked buttons</figcaption></figure>
       <details open={all} onToggle={(e) => setAll(e.currentTarget.open)}>
         <summary><h3>2. Windows, the first time only</h3></summary>
         <p>Windows needs a driver for this mode, and will ask for an administrator's OK. Leave the unit on, showing IPL.</p>
