@@ -4,7 +4,7 @@ New effects for the KORG KAOSS PAD KP3+: <https://kpand0ra.jamtronix.com>. The p
 plays up to eight effects of our own, or yours, from the SD card or sent over USB. Everything can be tried first on a demo unit, with no KP3+.
 
 **Tried on one KP3+ so far** (Windows, 26 Dec 2026): this page brought it from 1.02 to KORG's 1.04, put the first add-on (M1) on, and read all 256 KB back, the same as the
-file. It has gone back to KORG's 1.04 too. The add-on the page puts on now, M4, went on one on 27 Dec 2026 and took eight new effects from the page over USB. **New effects from the SD card, and bringing back a unit that doesn't start any more, are UNTESTED ON A UNIT.** At your own risk.
+file. It has gone back to KORG's 1.04 too. The add-on the page puts on now, M4, went on one on 27 Dec 2026 and took eight new effects from the page over USB, and from its SD card at switch-on. **Bringing back a unit that doesn't start any more is UNTESTED ON A UNIT.** At your own risk.
 
 It works with KORG's firmware 1.04. One with 1.02 can first be brought to KORG's 1.04 by the page itself; older ones need
 KORG's own updater, and the page says how.

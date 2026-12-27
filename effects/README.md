@@ -101,7 +101,7 @@ message, and the next may only be sent after that: programs that pour out a whol
 
 First 1 to 4 of `0-9 A-Z a-z - _` and space, with a dot after any; then 1 to 10 plain characters. `K M V W X` are hard to read on that display. Files made here need M4: M3 refuses the names.
 
-**From the SD card** (add-on 1.04-M4, **never on a unit yet**; [the page](https://kpand0ra.jamtronix.com) takes your `.syx` files too, and makes this one):
+**From the SD card** (add-on 1.04-M4; [the page](https://kpand0ra.jamtronix.com) takes your `.syx` files too, and makes this one):
 
     python fx.py card examples/dub.py dark_echo=104 tide=105 --tail
 
