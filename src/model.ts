@@ -378,8 +378,8 @@ export class Model {
     const port = this.logged(p), unit = new Unit(port, this.demo ? 60 : 1_000);
     try {
       this.check = await unit.who();
+      this.met = this.check.is === "ours"; // at once: the port may go while the next line waits, and then nothing is known of the unit
       if (this.check.is !== "silent") await this.job.runs();
-      this.met = this.check.is === "ours";
     } catch (e) {
       this.check = { is: "silent" };
       this.said = (e as Error).message;

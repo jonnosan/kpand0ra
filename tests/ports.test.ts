@@ -135,3 +135,18 @@ it("with MIDI connected, the demo sends the real unit nothing", async () => {
   expect(knows(m)).toEqual(nothing);
 }, 60_000);
 void pack7;
+it("the port going in the very moment after the answer: the unit isn't taken for known when a port of that name returns", async () => {
+  const { m, units: [u], pick } = await rig(["KP3+"]);
+  await pick(0);
+  let free: () => void = () => undefined;
+  m.job.runs = () => new Promise((r) => (free = () => r(true))); // a mark is there, and the browser is slow
+  const asking = m.look();
+  await sleep(100);
+  u.plug(false);
+  await sleep(5);
+  free();
+  await asking;
+  u.plug(true);
+  await sleep(5);
+  expect(m.reachable).toBe(false);
+}, 30_000);
