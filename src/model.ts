@@ -553,6 +553,6 @@ export class Model {
   }
   get firmware(): string {
     const u = this.demo ? "demo unit, " : "";
-    return u + (this.check.is === "ours" ? "1.04-M3" : this.check.is === "earlier" ? `1.04-${this.check.name}` : this.check.is === "other" ? "an add-on this page doesn't know" : this.check.is === "original" ? "KORG's own" : this.usb.is === "ready" ? `${this.usb.version}, in update mode` : "not known");
+    return u + (this.check.is === "ours" ? "1.04-M4" : this.check.is === "earlier" ? `1.04-${this.check.name}` : this.check.is === "other" ? "an add-on this page doesn't know" : this.check.is === "original" ? "KORG's own" : this.usb.is === "ready" ? `${this.usb.version}, in update mode` : "not known");
   }
 }

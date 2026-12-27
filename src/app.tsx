@@ -21,7 +21,7 @@ export function Page({ app }: { app: Model }) {
   useLive((again) => app.subscribe(again), [app]);
   useEffect(() => scrollTo(0, 0), [app.tab]);
   const View = VIEWS[app.tab], c = app.check, d = app.demo;
-  const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : c.is === "ours" ? "KP3+ with kpand0ra M3" : c.is === "earlier" ? `KP3+ with kpand0ra ${c.name}` : c.is === "other" ? "KP3+ with an add-on this page doesn't know" : c.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
+  const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : c.is === "ours" ? "KP3+ with kpand0ra M4" : c.is === "earlier" ? `KP3+ with kpand0ra ${c.name}` : c.is === "other" ? "KP3+ with an add-on this page doesn't know" : c.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
   const known = app.usb.is === "ready" || ["ours", "earlier", "other", "original"].includes(c.is);
   return (
     <Shell name={<Wordmark />} lamp={known ? "on" : "off"}

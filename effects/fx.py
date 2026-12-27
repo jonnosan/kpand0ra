@@ -1,13 +1,14 @@
-"""Check, hear and pack effects for a KP3+ with the kpand0ra add-on 1.04-M3. No KP3+ needed; nothing here sends anything. See README.md.
+"""Check, hear and pack effects for a KP3+ with the kpand0ra add-on 1.04-M4. No KP3+ needed; nothing here sends anything. See README.md.
 
     python fx.py check examples/first.py [NAME]            does it fit, does it behave?
     python fx.py hear  examples/first.py NAME [options]    a WAV: two bars dry, four with the pad held, two let go
     python fx.py list  examples/first.py NAME              the instructions
     python fx.py pack  examples/first.py NAME --program 104 [--place 0]      a .syx file for the unit
-    python fx.py card  examples/dub.py dark_echo=104 tide=105 [--tail]        up to 8 of them in 00.syx, for the SD card (add-on 1.04-M3)"""
+    python fx.py card  examples/dub.py dark_echo=104 tide=105 [--tail]        up to 8 of them in 00.syx, for the SD card (add-on 1.04-M4)"""
 import argparse
 import binascii
 import importlib.util
+import re
 import sys
 import wave
 from pathlib import Path
@@ -26,7 +27,18 @@ def effects(path):
     spec = importlib.util.spec_from_file_location("effects_file", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    for f in mod.EFFECTS:                                   # what the unit shows: from the file's NAMES, or made of the function's name
+        plain = f.__name__.replace("_", "")
+        f.names = names(*getattr(mod, "NAMES", {}).get(f.__name__, (plain[:4], f.__name__.replace("_", " ").title()[:10])))
     return {f.__name__: f for f in mod.EFFECTS}
+
+
+def names(shows, lights):
+    """As the unit takes them: `shows` for its display, up to 4 of 0-9 A-Z a-z - _ and space, a dot after any; `lights` runs over the pad, up to 10 characters"""
+    m = re.findall(r"([-_ 0-9A-Za-z])(\.?)", shows)
+    if "".join(a + b for a, b in m) != shows or not shows.strip() or len(m) > 4 or not re.fullmatch(r"[ -~]{1,10}", lights):
+        raise ValueError(f"NAMES: {shows!r}, {lights!r}: 1 to 4 of 0-9 A-Z a-z - _ and space, a dot after any; then 1 to 10 plain characters")
+    return "".join(a for a, _ in m).ljust(4).encode() + bytes([sum(8 >> i for i, (_, b) in enumerate(m) if b)]) + lights.encode().ljust(10, b"\0")
 
 
 def built(f):
@@ -144,15 +156,15 @@ def request(op, seq, address, data):
     return b"\xf0\x42\x21\x72\x7f\x4c" + pack7(body + binascii.crc_hqx(body, 0xFFFF).to_bytes(2, "big")) + b"\xf7"
 
 
-def messages(words, program, place=0, tail=False):
-    """Pieces of 32 words (op 4), then the commit (op 5) with a CRC-16 of them all. tail: it sounds on after the pad is let go"""
+def messages(words, program, place=0, tail=False, names=b""):
+    """Pieces of 32 words (op 4), then the commit (op 5) with a CRC-16 of them all, and the names. tail: it sounds on after the pad is let go"""
     if not (0 <= program < 150 and 0 <= place < 8 and 0 < len(words) <= MOST):
         raise ValueError("program 0-149, place 0-7, at most 960 words")
     code = b"".join(w.to_bytes(2, "big") for w in words)
     code += b"\x20" * (-len(code) % 64)
     n = len(code) // 64
     out = [request(4, i, place * 0x400 + 32 * i, code[64 * i:64 * i + 64]) for i in range(n)]
-    return [*out, request(5, n, place, bytes([program, n | tail << 7]) + binascii.crc_hqx(code, 0xFFFF).to_bytes(2, "big"))]
+    return [*out, request(5, n, place, bytes([program, n | tail << 7]) + binascii.crc_hqx(code, 0xFFFF).to_bytes(2, "big") + names)]
 
 
 CARD_MAX = 0x8000                                           # bytes; the unit leaves a longer file alone
@@ -168,7 +180,7 @@ def card(fx, wanted, tail=False):
             raise ValueError(f"{name}={program}: write NAME=PROGRAM. Effects here: " + ", ".join(fx))
     if len({int(p) for _, p in pairs}) < len(pairs):
         raise ValueError("two effects can't take the place of the same program")
-    out = b"".join(b"".join(messages(built(fx[n]).words(), int(p), i, tail)) for i, (n, p) in enumerate(pairs))
+    out = b"".join(b"".join(messages(built(fx[n]).words(), int(p), i, tail, fx[n].names)) for i, (n, p) in enumerate(pairs))
     if len(out) > CARD_MAX:
         raise ValueError(f"{len(out):,} bytes: too long for the unit, at most {CARD_MAX:,}")
     return out
@@ -220,7 +232,7 @@ def main():
     else:
         if a.program is None:
             sys.exit("--program: which one shall it take the place of?")
-        m = messages(built(fx[a.name]).words(), a.program, a.place, a.tail)
+        m = messages(built(fx[a.name]).words(), a.program, a.place, a.tail, fx[a.name].names)
         out = Path(a.out or f"{a.name}.syx")
         out.write_bytes(b"".join(m))
         print(f"{out}: {len(m)} messages, {out.stat().st_size:,} bytes. Wait for the unit's answer to each before the next")

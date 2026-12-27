@@ -1,10 +1,10 @@
-/** KORG's file and ours made from it. Only our own bytes are in this page (patch-1.04-M3.json, by tools/make_patch.py): the owner brings KORG's
+/** KORG's file and ours made from it. Only our own bytes are in this page (patch-1.04-M4.json, by tools/make_patch.py): the owner brings KORG's
  *  file, and every step is checked by SHA-256. Nothing is given out that isn't exactly the file it should be. */
 import { build as make, type Recipe as Made } from "jtx-panel-kit/install/recipe";
 import { sha256 } from "./bytes.js";
 import { IMAGE } from "./loader.js";
 import { unzip, ZipError } from "./zip.js";
-import ours from "./patch-1.04-M3.json";
+import ours from "./patch-1.04-M4.json";
 
 export interface Recipe extends Made {
   /** SHA-256 of KORG's .VSB, which holds the 256 KB */

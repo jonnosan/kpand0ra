@@ -16,3 +16,4 @@ figure.face { max-width: 540px; }
 .hero .unit { font-size: initial; }
 @media (max-width: 760px) { .list { grid-template-columns: minmax(0, 1fr); } }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.word { font: 700 1.1em ui-monospace, Menlo, Consolas, monospace; letter-spacing: .1em; color: #ff4d3d; }

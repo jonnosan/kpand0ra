@@ -124,7 +124,7 @@ def journey(page, tag):
     page.wait_for_selector('#p-deaf')
     page.click('#p-pull')
     page.click('#p-ipl')
-    for way, want in (('practice', 'without kpand0ra'), ('install', 'kpand0ra M3 answers')):
+    for way, want in (('practice', 'without kpand0ra'), ('install', 'kpand0ra M4 answers')):
         if way == 'install':
             page.click('#now-install')
             page.click('#next')
@@ -204,6 +204,7 @@ def effects(page, tag):
     page.click('#fx-give')
     page.wait_for_selector('#fx-state .good')
     check('145 Vocoder' in text(page, '#fx-has'), 'effects: the unit has them')
+    check('dArk' in text(page, '.fx[data-id=dark_echo]'), 'effects: each says what the display will show')
     page.check('.fx[data-id=tide] input')
     check('untick 1' in text(page, '#fx-clash') and page.locator('#fx-save').is_disabled() and page.locator('#fx-give').is_disabled(), 'effects: nine are too many')
     page.uncheck('.fx[data-id=dust] input')
@@ -243,7 +244,7 @@ def real(page):
     page.click('#send')
     page.wait_for_selector('#send-state .good', timeout=60000)
     sent = page.evaluate("window.usbSent.filter((b) => b.length === 1024).map((b) => [...b])")
-    want = json.loads((ROOT / 'src/patch-1.04-M3.json').read_text())['result']
+    want = json.loads((ROOT / 'src/patch-1.04-M4.json').read_text())['result']
     check(hashlib.sha256(bytes(x for b in sent for x in b)).hexdigest() == want, 'what went out over USB is exactly our file')
     page.click('#next')
     page.click('#midi')

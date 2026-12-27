@@ -1,8 +1,8 @@
-"""Builds KP3+ firmware 1.04-M3: KORG's 1.04 with the add-on in mon.s, fx.s and card.s. Reads and writes files only; sends nothing to any device.
+"""Builds KP3+ firmware 1.04-M4: KORG's 1.04 with the add-on in mon.s, fx.s, card.s and names.s. Reads and writes files only; sends nothing to any device.
 
     python3 build.py KP3Plus.VSB OUTDIR
 
-KP3Plus.VSB is the file in KORG's updater 1.04 (checked by SHA-256). OUTDIR gets KP3Plus-M3.VSB (KORG's 256-byte header, then our image), .bin (the
+KP3Plus.VSB is the file in KORG's updater 1.04 (checked by SHA-256). OUTDIR gets KP3Plus-M4.VSB (KORG's 256-byte header, then our image), .bin (the
 image), mon.lst and build.txt. Nothing is written unless every check passes. The files hold KORG's work: keep them to yourself.
 It needs GNU binutils for h8300-elf (`as`, `ld`, `objdump`, `objcopy`, `nm`) on the PATH, or their folder in H8_BIN.
 
@@ -13,6 +13,9 @@ Changes to the image, and there are no others (checked byte by byte):
   0x23FE   4 bytes: the end of the main loop; the pad and the tempo are handed to our effect
   0xCDDC   4 bytes: is FX RELEASE on, when the pad is let go; "no" for an effect with a tail of its own
   0x22208  8 bytes: start-up has mounted the SD card; ours looks for 00.syx on it
+  0xA5A0   6 bytes: the word on the display; for a lent program its effect's own
+  0x743C   4 bytes: a program's record has been fetched; the name in it, for the pad's lights, becomes the effect's
+  0x76F2   4 bytes: the FX DEPTH a PROGRAM MEMORY button brings; full for a lent program
   0x3EAB0  the add-on, in flash that KORG left empty (0xFF)
   0x3FFFE  one word, so that the image's 16-bit words still sum to 0
 The first 8 KB (vectors and the update mode) must be KORG's: the update mode leaves itself alone then, so a bad build or a power cut can be put right.
@@ -27,11 +30,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VSB_SIZE = 0x40100
 VSB_SHA256 = "3866a47072c37689d8f490a5e8d7bff319dac022deb388d8bda0ee9983e13183"
 IMAGE_SHA256 = "1556b6f9a718393a95eef3d7dc39defd1c9f6e2afaaf244f84c62d3765e0913b"
-RESULT_SHA256 = "b946a07cfb0a37a4d6f4088e36107aa07d8ebf23df060ca3145b2d22db78cd2d"  # change it with the source
+RESULT_SHA256 = "6c6fbf466eb19e1c772e81197ee3978a9d15fdecb400d33323f9e30edf228e51"  # change it with the source
 AS, LD, OBJDUMP, OBJCOPY, NM = (os.path.join(os.environ.get('H8_BIN', ''), 'h8300-elf-' + x) for x in ('as', 'ld', 'objdump', 'objcopy', 'nm'))
 HOOK = 0x12334
-# five more places of KORG's code (which bytes stand there is settled by IMAGE_SHA256): this many -> a jsr to ours, then nops
-HOOKS2 = ((0x7426, 10, 'fx_record'), (0x1ADB8, 4, 'fx_load'), (0x23FE, 4, 'fx_pad'), (0xCDDC, 4, 'fx_tail'), (0x22208, 8, 'fx_card'))
+# eight more places of KORG's code (which bytes stand there is settled by IMAGE_SHA256): this many -> a jsr to ours, then nops
+HOOKS2 = ((0x7426, 10, 'fx_record'), (0x1ADB8, 4, 'fx_load'), (0x23FE, 4, 'fx_pad'), (0xCDDC, 4, 'fx_tail'), (0x22208, 8, 'fx_card'),
+          (0xA5A0, 6, 'fx_name'), (0x743C, 4, 'fx_long'), (0x76F2, 4, 'fx_depth'))
 BASE, END = 0x3EAB0, 0x40000
 SUM_AT = 0x3FFFE
 LOADER_END = 0x2000
@@ -84,7 +88,7 @@ def build(vsb, tmp):
     need(hashlib.sha256(stock).hexdigest() == IMAGE_SHA256, "input image is KORG's 1.04", log)
     need(word_sum(stock) == 0, "stock image's words sum to 0", log)
     obj, elf, binf = (os.path.join(tmp, x) for x in ('mon.o', 'mon.elf', 'mon.bin'))
-    run(AS, '-I', HERE, '--defsym', 'M2=1', '--defsym', 'M3=1', '-o', obj, os.path.join(HERE, 'mon.s'))
+    run(AS, '-I', HERE, '--defsym', 'M2=1', '--defsym', 'M3=1', '--defsym', 'M4=1', '-o', obj, os.path.join(HERE, 'mon.s'))
     run(LD, '-m', 'h8300self', f'-Ttext={BASE:#x}', '-e', 'mon_sub', '-o', elf, obj)
     run(OBJCOPY, '-O', 'binary', elf, binf)
     with open(binf, 'rb') as f:
@@ -123,7 +127,7 @@ def main():
         sys.exit(__doc__)
     with open(sys.argv[1], 'rb') as f:
         vsb = f.read()
-    names = ('KP3Plus-M3.VSB', 'KP3Plus-M3.bin', 'mon.lst', 'build.txt')
+    names = ('KP3Plus-M4.VSB', 'KP3Plus-M4.bin', 'mon.lst', 'build.txt')
     for name in names:          # a refused build must not leave an older image behind to be taken for this one
         if os.path.exists(os.path.join(sys.argv[2], name)):
             os.remove(os.path.join(sys.argv[2], name))

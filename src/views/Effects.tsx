@@ -11,12 +11,13 @@ const spotText = (s: Spot) => ("button" in s ? `b${s.button}` : `p${s.program}`)
 const spotOf = (v: string): Spot => (v[0] === "b" ? { button: Number(v.slice(1)) } : { program: Number(v.slice(1)) });
 
 function One({ app, e, playing, play }: { app: Model; e: Effect; playing: boolean; play: () => void }) {
-  const spot = app.spots.get(e.id), depth = spot && "button" in spot ? app.read?.[spot.button]?.depth : undefined;
+  const spot = app.spots.get(e.id);
   return (
     <li class="fx" data-id={e.id}>
       <label class="tick"><input type="checkbox" checked={!!spot} disabled={app.busy} onChange={(ev) => app.want(e.id, ev.currentTarget.checked)} /><b>{e.name}</b></label>
       <p>{e.what}</p>
       {e.x && <p class="mute"><b>X</b> {e.x} · <b>Y</b> {e.y}</p>}
+      {e.shows && <p class="mute">The display says <b class="word">{e.shows}</b></p>}
       <div class="row">
         {!e.own && <button class="small play" aria-pressed={playing} aria-label={playing ? `Stop ${e.name}` : `Hear ${e.name}`} onClick={play}>{playing ? "■ Stop" : "▶ Hear it"}</button>}
         {spot && <label class="mute">on <select value={spotText(spot)} disabled={app.busy} aria-label={`Where ${e.name} goes`} onChange={(ev) => app.put(e.id, spotOf(ev.currentTarget.value))}>
@@ -24,7 +25,6 @@ function One({ app, e, playing, play }: { app: Model; e: Effect; playing: boolea
           <optgroup label="In place of a program">{Array.from({ length: PROGRAMS }, (_, n) => <option key={n} value={`p${n}`}>{named(n)}</option>)}</optgroup>
         </select></label>}
       </div>
-      {depth !== undefined && depth < 90 && <p class="mute low">This button brings FX DEPTH down to {Math.round((depth / 127) * 100)}%. Push the slider up to hear the effect in full.</p>}
     </li>
   );
 }
@@ -41,7 +41,7 @@ function Connect({ app }: { app: Model }) {
         {c.is === "ours" && app.read && <p class="good">✓ The buttons are read from your unit: {app.read.map((b) => b.program).join(", ")}.</p>}
         {app.asked && !app.read && <p class="bad">It didn't say what its buttons hold. The list has the ones it left the factory with.</p>}
         {app.has && <p id="fx-has">{app.has.length ? `When last asked, it had new effects in place of ${[...app.has].sort((a, b) => a - b).map(named).join(", ")}.` : "When last asked, it had no new effects: every program is KORG's."}</p>}
-        {(c.is === "earlier" || c.is === "original") && <p class="bad">{c.is === "original" ? "It has KORG's own firmware" : `It has our earlier add-on, ${c.name}`}: new effects need M3. <button class="small" id="fx-install" onClick={() => app.begin("install")}>Put it on</button></p>}
+        {(c.is === "earlier" || c.is === "original") && <p class="bad">{c.is === "original" ? "It has KORG's own firmware" : `It has our earlier add-on, ${c.name}`}: new effects need M4. <button class="small" id="fx-install" onClick={() => app.begin("install")}>Put it on</button></p>}
         {c.is === "other" && <p class="bad">It has an add-on this page doesn't know. Load the page again.</p>}
         {c.is === "silent" && <p class="bad">Nothing answers. Is it on, and is its MIDI filter SYS.E set to EnA? (SHIFT and PROGRAM MEMORY 4)</p>}
       </div>
@@ -76,7 +76,7 @@ export function EffectsView({ app }: { app: Model }) {
   return (
     <>
       <h2 class="lead">New effects <Untested part="give" /></h2>
-      <p class="intro">Tick up to eight. They go on the eight PROGRAM MEMORY buttons, one press away after you switch on. Each takes the place of one of KORG's programs, which is back as soon as the unit starts without the card.</p>
+      <p class="intro">Tick up to eight. They go on the eight PROGRAM MEMORY buttons, one press away after you switch on. Each takes the place of one of KORG's programs, which is back as soon as the unit starts without the card. A button that holds a new effect starts it at full FX DEPTH, whatever you had stored for KORG's; your own setting stays stored.</p>
       <audio ref={audio} onEnded={() => setNow("")} />
       <ul class="list">{app.effects.map((e) => <One key={e.id} app={app} e={e} playing={now === e.id} play={() => play(e.id)} />)}</ul>
       <p class="mute">What you hear is our own loop through a simulation of the effect, not a recording of a KP3+.</p>
@@ -91,14 +91,14 @@ export function EffectsView({ app }: { app: Model }) {
           {d && <button id="fx-card" disabled={shut} onClick={() => ((d.card = app.card()), void d.switchTo("normal").then(() => app.look()))}>Demo: put the card in and switch on</button>}</div>
         {g.is === "running" && <progress max={g.of} value={g.done} aria-label="Pieces confirmed" />}
         <div role="status" id="fx-state">
-          {g.is === "done" && <p class="good">✓ The unit has them, until you switch it off. {g.button ? "Press a PROGRAM MEMORY button" : "Turn to one of their programs"} and touch the pad.</p>}
+          {g.is === "done" && <p class="good">✓ The unit has them, until you switch it off. {g.button ? "Press a PROGRAM MEMORY button" : "Turn to one of their programs"} and touch the pad. The display shows the new names.</p>}
           {g.is === "gone" && <p class="good">✓ KORG's effects are back. {LATEST}</p>}
           {g.is === "failed" && <p class="bad">{g.why}</p>}
         </div>
         <p class="warn"><b>Turn your monitors down first.</b> An effect can be louder than you expect. Sending stops the sound for a moment, and loses HOLD, the pad motion and any change to the program you haven't stored. Don't ask or send while you sample or are in a WRITE or sampling page: the unit may leave it.</p>
       </div>
       <div class="two">
-        <div class="card"><h2>With the SD card <Untested part="card" /></h2><ol><li>Copy <b>{CARD_FILE}</b> to the card itself, not into a folder. Keep that name.</li><li>Put the card in, and switch the KP3+ on.</li><li>Press a PROGRAM MEMORY button. The display still shows KORG's name for the program.</li></ol></div>
+        <div class="card"><h2>With the SD card <Untested part="card" /></h2><ol><li>Copy <b>{CARD_FILE}</b> to the card itself, not into a folder. Keep that name.</li><li>Put the card in, and switch the KP3+ on.</li><li>Press a PROGRAM MEMORY button. The display shows the new effect's name.</li></ol></div>
         <div class="card"><h2>Something wrong?</h2><p>Hold <b>MUTE</b> while you switch on: the card's effects are left alone. Without the card, everything is KORG's again.</p></div>
       </div>
       <details class="card" id="fx-own"><summary><h3>Add effects from a file, or make your own</h3></summary>

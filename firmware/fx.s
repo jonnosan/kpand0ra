@@ -2,6 +2,8 @@
 ;
 ; op 4 store    address = word offset in the bank, a multiple of 32; data = 64 bytes. The place it falls in is empty from then on
 ; op 5 commit   address = place 0-7; data = program 0-149, pieces of 32 words 1-30 (+ 0x80: the effect keeps its own tail), CRC-16 (2) of those pieces as they are in the bank
+;               with M4 the data may go on with the effect's names, 15 bytes more: 4 characters and their dots for the display (bits 0-3, left to right),
+;               10 characters for the pad's lights, filled up with 0. Without them: Korg's word on the display, "New effect" on the lights
 ; op 6 forget   no data: every place is empty; stock again from the next program change
 ; 5 and 6 answer with the table: 8 bytes, program + 1 or 0. Refusals 4 = the unit is busy with slot 1, 5 = no end or a wrong CRC.
 ; Each of them lends slot 1 and gives it back before it answers, so nothing is left half-way between two messages.
@@ -115,7 +117,12 @@ st2:    jsr     @GIVE:24
 
 op_commit:
         cmp.w   #4,r5
+        .ifdef  M4
+        beq     cm1
+        cmp.w   #4+15,r5
+        .endif
         bne     bad_len:16
+cm1:
         cmp.w   r6,r5
         bne     bad_len:16
         cmp.l   #8,er4
@@ -130,6 +137,10 @@ op_commit:
         bhi     bad_len:16
         bsr     canload:16
         bne     bad_busy:16
+        .ifdef  M4
+        mov.l   er4,er1
+        bsr     namein:16
+        .endif
         mov.l   @BUF+8:32,er5
         .ifdef  M3
         bsr     take:16
@@ -396,6 +407,9 @@ gn3:    mov.l   @er7+,er2
 
         .ifdef  M3
         .include "card.s"
+        .endif
+        .ifdef  M4
+        .include "names.s"
         .endif
         .align  1
 starter: .long  code55                  ; a descriptor as LOADER takes it: address, words

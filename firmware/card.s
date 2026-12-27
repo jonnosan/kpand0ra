@@ -183,9 +183,19 @@ me3:    dec.b   r3l
         jsr     @FINISH:24
         bra     me9
 me5:    cmp.w   #4,r5
+        .ifdef  M4
+        beq     me6
+        cmp.w   #4+15,r5
+        .endif
         bne     me9
-        cmp.l   #8,er2
+me6:    cmp.l   #8,er2
         bhs     me9
+        .ifdef  M4
+        mov.l   er2,@-er7
+        mov.l   er2,er1
+        bsr     namein:16
+        mov.l   @er7+,er2
+        .endif
         shll.l  #2,er2
         mov.l   @BUF+8:32,er0           ; op_commit looks at the program and the pieces: a wrong one is dropped there
         mov.l   er0,@(NOTES:32,er2)

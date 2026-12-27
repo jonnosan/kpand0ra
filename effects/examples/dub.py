@@ -561,3 +561,8 @@ def tide(k):
 
 
 EFFECTS = [chord_comb, dark_echo, duck_echo, sink, shift_echo, ensemble, worn_tape, dust, sub_drop, tide]
+# what the unit shows: on its display (4 characters, a dot after any), and over the pad's lights (10)
+NAMES = {
+    "chord_comb": ("CHrd", "Chord Comb"), "dark_echo": ("dArk", "Dark Echo"), "duck_echo": ("dUCk", "Duck Echo"), "sink": ("SInk", "Sink"), "shift_echo": ("SHFt", "Shift Echo"),
+    "ensemble": ("EnSb", "Ensemble"), "worn_tape": ("tAPE", "Worn Tape"), "dust": ("dUSt", "Dust"), "sub_drop": ("SUbd", "Sub Drop"), "tide": ("tIdE", "Tide"),
+}

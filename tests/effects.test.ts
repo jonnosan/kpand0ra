@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sha256 } from "../src/bytes.js";
 import { demoRecipe, demoStock, DemoUnit } from "../src/demo.js";
 import { build } from "../src/firmware.js";
-import { cardFile, clash, EFFECTS, FACTORY, FORGET, message, NAMES, openEffects, orders, programOf, type Order, type Placed } from "../src/effects.js";
+import { cardFile, namesOf, readNames, clash, EFFECTS, FACTORY, FORGET, message, NAMES, openEffects, orders, programOf, type Order, type Placed } from "../src/effects.js";
 import { Model } from "../src/model.js";
 import { askButton, crc16, pack7, parseButton, parseRefusal, SERVICE, TABLE, Unit, unpack7 } from "../src/monitor.js";
 import type { Port } from "jtx-panel-kit/core/port";
@@ -56,6 +56,20 @@ describe("effects", () => {
     high[at] = (high[at] ?? 0) | 0x80;
     expect(() => openEffects(high, "x")).toThrow();
   });
+  it("names go with the effect, and come back out of a file", () => {
+    expect([...namesOf("d.A.", "0123456789")]).toEqual([0x64, 0x41, 0x20, 0x20, 0x0c, ...[..."0123456789"].map((c) => c.charCodeAt(0))]);
+    for (const [a, b] of [["", "a"], ["  ", "a"], ["abcde", "a"], [".a", "a"], ["a..", "a"], ["a!", "a"], ["é", "a"], ["a", ""], ["a", "x".repeat(11)], ["a", "\n"], ["a", "b\n"]] as const) expect(() => namesOf(a, b), a + b).toThrow();
+    expect(readNames(namesOf("a.bcd.", "~"))).toEqual({ shows: "a.bcd.", lights: "~" });
+    const back = openEffects(cardFile(eight), "mine").map((p) => p.effect);
+    expect(back.map((e) => [e.name, e.shows])).toEqual(eight.map((p) => [p.effect.name, p.effect.shows]));
+    const plain = { ...(eight[0] as Placed).effect, shows: undefined, lights: undefined }, o = orders({ effect: plain, program: 3 }, 0), last = o[o.length - 1] as Order;
+    expect(last.data.length).toBe(4);
+    const file = (d: Uint8Array) => Uint8Array.from([...o.slice(0, -1), { ...last, data: Uint8Array.from([...last.data, ...d]) }].flatMap((x) => [...message(x, 0)]));
+    expect(openEffects(file(new Uint8Array()), "mine")[0]?.effect).toMatchObject({ name: "mine" });
+    expect(openEffects(file(namesOf("a", "b")), "mine")[0]?.effect.name).toBe("b");
+    const good = namesOf("abcd", "Name"), odd = (at: number, v: number) => { const g = good.slice(); g[at] = v; return g; };
+    for (const g of [odd(4, 0x80), odd(4, 0x10), odd(0, 0), odd(5, 0), odd(12, 0x41), odd(6, 7), good.slice(0, 14)]) expect(() => openEffects(file(g), "x")).toThrow(/Nothing was taken/);
+  });
   it("eight at most, and no program twice", () => {
     expect(clash(eight)).toBe("");
     expect(clash([...eight, { effect: EFFECTS[8] as never, program: 1 }])).toMatch(/untick 1/);
@@ -80,6 +94,7 @@ describe("giving them to the unit", () => {
     expect(TABLE).toBe(0xffe8b6); // firmware/fx.s, TAB
     let last = [0, 0];
     await u.give(eight, (a, b) => (last = [a, b]));
+    expect(d.display).toBe("dArk"); // it stands at program 0
     expect(last[0]).toBe(last[1]);
     expect(await u.table()).toEqual(eight.map((p) => p.program));
     expect((await u.buttons())?.map((b) => b.program)).toEqual(FACTORY.map((b) => b.program));

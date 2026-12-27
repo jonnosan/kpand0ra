@@ -4,7 +4,7 @@ import type { Port } from "jtx-panel-kit/core/port";
 import { same, sha256, toHex } from "./bytes.js";
 import { HEADER, OURS, type Recipe } from "./firmware.js";
 import { BLOCK, BLOCKS, HEAD, IMAGE } from "./loader.js";
-import { COMMIT, FACTORY, FORGET, openEffects, PLACES, STORE } from "./effects.js";
+import { COMMIT, FACTORY, FORGET, openEffects, PLACES, readNames, STORE } from "./effects.js";
 import { crc16, IDENTITY, NAME, pack7, SERVICE, TABLE, unpack7 } from "./monitor.js";
 import { WireError, type Wire } from "./wire.js";
 
@@ -168,6 +168,8 @@ export class DemoUnit {
   /** effects in its big memory, and program + 1 for each place in use */
   private readonly bank = new Uint8Array(PLACES * 0x800);
   readonly table = new Uint8Array(PLACES);
+  /** what its display says for the effect in each place */
+  private readonly shows: string[] = Array.from({ length: PLACES }, () => "");
   /** 00.syx, when its card is in */
   card: Uint8Array | null = null;
   /** @param pause ms for a block, so that it can be watched */
@@ -187,7 +189,7 @@ export class DemoUnit {
     return this.recipe.edits.every((e) => toHex(this.flash.subarray(e.at, e.at + e.now.length / 2)) === e.now);
   }
   get display(): string {
-    return this.power === "off" ? "" : this.power === "update" ? (this.loader?.display ?? "") : this.started ? "Mod.9" : "";
+    return this.power === "off" ? "" : this.power === "update" ? (this.loader?.display ?? "") : this.started ? this.shows[this.table.indexOf(1)] || "Mod.9" : ""; // program 0
   }
   /** The Power button. Off always works, except in update mode once it has been spoken to. */
   async press(p: Power) {
@@ -203,7 +205,7 @@ export class DemoUnit {
     this.ignored = false;
     this.loader = p === "update" ? new DemoLoader(this.flash) : null;
     this.table.fill(0);
-    if (p === "normal" && this.card && this.ours) openEffects(this.card, "card").forEach((e, i) => (this.table[i] = e.program + 1));
+    if (p === "normal" && this.card && this.ours) openEffects(this.card, "card").forEach((e, i) => { this.table[i] = e.program + 1; this.shows[i] = e.effect.shows ?? ""; });
     if (p === "normal") this.started = [this.recipe.stock, this.recipe.result].includes(await sha256(this.as104()));
     this.changed();
   }
@@ -269,10 +271,12 @@ export class DemoUnit {
     if (op === COMMIT) {
       const [program = 0, many = 0, hi = 0, lo = 0] = d, n = many & 0x7f;
       if (at >= PLACES || program >= 150) return 3;
-      if (d.length !== 4 || n < 1 || n > 30) return 2;
+      if ((d.length !== 4 && d.length !== 19) || n < 1 || n > 30) return 2;
       const whole = crc16(this.bank.subarray(at * 0x800, at * 0x800 + n * 64)) === ((hi << 8) | lo);
       if (whole) this.table.forEach((x, i) => x === program + 1 && (this.table[i] = 0)); // a program has one effect
       this.table[at] = whole ? program + 1 : 0;
+      this.shows[at] = readNames(d.subarray(4))?.shows ?? "";
+      this.changed();
       return whole ? this.table.slice() : 5;
     }
     if (op === FORGET) {

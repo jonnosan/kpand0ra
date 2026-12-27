@@ -33,7 +33,7 @@ def main():
     made = fx.effects(ROOT / 'effects/examples/dub.py')
     if set(made) != {e[0] for e in LIST}:
         sys.exit('dub.py and the list here name different effects')
-    text = json.dumps([{'id': i, 'name': n, 'what': w, 'x': x, 'y': y, 'tail': t, 'code': ''.join(f'{v:04x}' for v in fx.built(made[i]).words())} for i, n, w, x, y, t in LIST], indent=1) + '\n'
+    text = json.dumps([{'id': i, 'name': n, 'what': w, 'x': x, 'y': y, 'tail': t, 'shows': made[i].names[:4].decode(), 'lights': made[i].names[5:].rstrip(b'\0').decode(), 'code': ''.join(f'{v:04x}' for v in fx.built(made[i]).words())} for i, n, w, x, y, t in LIST], indent=1) + '\n'
     if '--check' in sys.argv:
         sys.exit(0 if OUT.read_text() == text else 'src/effects.json is not what effects/ makes')
     OUT.write_text(text)

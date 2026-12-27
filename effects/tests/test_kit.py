@@ -112,10 +112,20 @@ def test_tail_is_one_bit_of_the_commit():
     assert a[:-1] == b[:-1] and a[-1] != b[-1]
 
 
+def test_names():
+    assert fx.names("d.A.", "0123456789") == b"dA  \x0c0123456789"
+    assert fx.effects(HERE / "examples/first.py")["volume"].names == b"volu\0Volume" + bytes(4)
+    plain, named = fx.messages([0x4804], 104), fx.messages([0x4804], 104, names=fx.names("a", "b"))
+    assert plain[:-1] == named[:-1] and len(named[-1]) > len(plain[-1])
+    for bad in (("", "a"), ("  ", "a"), ("abcde", "a"), (".a", "a"), ("a..", "a"), ("a!", "a"), ("é", "a"), ("a", ""), ("a", "x" * 11), ("a", "\n"), ("a", "b\n")):
+        with pytest.raises(ValueError):
+            fx.names(*bad)
+
+
 def test_card():
     dub = fx.effects(HERE / "examples/dub.py")
     raw = fx.card(dub, ["dark_echo=104", "tide=5"], tail=True)
-    assert raw == b"".join(fx.messages(fx.built(dub["dark_echo"]).words(), 104, 0, True) + fx.messages(fx.built(dub["tide"]).words(), 5, 1, True))
+    assert raw == b"".join(fx.messages(fx.built(dub["dark_echo"]).words(), 104, 0, True, b"dArk\0Dark Echo\0") + fx.messages(fx.built(dub["tide"]).words(), 5, 1, True, b"tIdE\0Tide" + bytes(6)))
     assert len(fx.card(dub, [f"{n}={i}" for i, n in enumerate(list(dub)[:8])])) <= fx.CARD_MAX
     for bad in ([], ["tide"], ["tide=x"], ["tide=150"], ["nothing=1"], ["tide=1", "dust=1"], ["tide=1", "dust=01"], [f"tide={i}" for i in range(9)]):
         with pytest.raises(ValueError):

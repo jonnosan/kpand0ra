@@ -4,7 +4,7 @@ New effects for the KORG KAOSS PAD KP3+: <https://kpand0ra.jamtronix.com>. The p
 plays up to eight effects of our own, or yours, from the SD card or sent over USB. Everything can be tried first on a demo unit, with no KP3+.
 
 **Tried on one KP3+ so far** (Windows, 26 Dec 2026): this page brought it from 1.02 to KORG's 1.04, put the first add-on (M1) on, and read all 256 KB back, the same as the
-file. It has gone back to KORG's 1.04 too. **The add-on the page puts on now, M3, is UNTESTED ON A UNIT**, and so are new effects from the card and bringing back a unit that doesn't start any more. At your own risk.
+file. It has gone back to KORG's 1.04 too. **The add-on the page puts on now, M4, is UNTESTED ON A UNIT** (the one before it, M3, took new effects from the page on one, 27 Dec 2026), and so are new effects from the card and bringing back a unit that doesn't start any more. At your own risk.
 
 It works with KORG's firmware 1.04. One with 1.02 can first be brought to KORG's 1.04 by the page itself; older ones need
 KORG's own updater, and the page says how.
@@ -39,7 +39,7 @@ moment may leave it without an update mode.** So that is a way of its own, with 
 | ID | Where | What |
 |---|---|---|
 | F1 | `src/loader.ts`, `src/wire.ts`, `src/flasher.ts` | the update mode's messages, the USB connection, the sending |
-| F2 | `src/firmware.ts`, `src/patch-1.04-M3.json` | our firmware from KORG's file; the data is made by `tools/make_patch.py` |
+| F2 | `src/firmware.ts`, `src/patch-1.04-M4.json` | our firmware from KORG's file; the data is made by `tools/make_patch.py` |
 | F3 | `src/monitor.ts` | asking the add-on over MIDI, and comparing what is on the unit |
 | F8 | `src/effects.ts`, `src/effects.json`, `public/clips/` | the effects, where they go, and `00.syx`. The data and the sounds are made from `effects/` by `tools/make_effects.py` |
 | F4 | `src/demo.ts` | the demo unit. `tests/vectors/loader.json` is what the KP3+'s own update code answered in an emulator, and the demo is held to it |

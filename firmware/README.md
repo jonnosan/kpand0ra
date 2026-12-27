@@ -4,21 +4,22 @@ What our firmware adds to KORG's 1.04 for the KP3+, and how it is built. KORG's 
 [get from them](https://www.korg.com/us/support/download/software/0/124/3090/). To put it on a KP3+ you need none of this: use
 [the page](https://kpand0ra.jamtronix.com).
 
-**M3 has not been on a KP3+ yet.** It has run in an emulator: over 1,000 messages and 400 checks with made-up SD cards, damaged ones among them. The first add-on, M1 (ops 0 to 3 only), has been on one since
-26 Dec 2026.
+**M4 has not been on a KP3+ yet.** It has run in an emulator: over 1,000 messages and 400 checks with made-up SD cards, damaged ones among them. The one before it, M3, has
+been on one since 27 Dec 2026 and took eight effects over USB; it has no names (S6), and its SD card part is untried there.
 
 | ID | File | What it is |
 |---|---|---|
 | S1 | [`mon.s`](mon.s) | the messages, and ops 0 to 3 (H8S assembly). Its head says which messages it answers |
 | S2 | [`fx.s`](fx.s) | ops 4 to 6: effects of your own, in place of a program's |
 | S3 | [`starter.inc`](starter.inc) | a small program for the effects chip that fetches such an effect; its listing is in it |
-| S4 | [`build.py`](build.py) | builds the firmware from S1 to S3 and S5 (2,792 bytes) and KORG's file, and refuses if anything but eight known places would change |
+| S4 | [`build.py`](build.py) | builds the firmware from S1 to S3, S5 and S6 (3,066 bytes) and KORG's file, and refuses if anything but eleven known places would change |
 | S5 | [`card.s`](card.s) | the same effects from `00.syx` on the SD card, at switch-on |
+| S6 | [`names.s`](names.s) | an effect's own name on the display and on the pad's lights, and full FX DEPTH when a PROGRAM MEMORY button brings it |
 
     python3 firmware/build.py KP3Plus.VSB OUTDIR
 
 With the source as it stands the image is byte for byte the one the page makes, SHA-256
-`b946a07cfb0a37a4d6f4088e36107aa07d8ebf23df060ca3145b2d22db78cd2d`, and the script checks it.
+`6c6fbf466eb19e1c772e81197ee3978a9d15fdecb400d33323f9e30edf228e51`, and the script checks it.
 
 ## What it answers
 
@@ -27,12 +28,12 @@ SysEx, over USB or MIDI leads, while the unit works as usual. Request `F0 42 21 
 
 | ID | Op | Does |
 |---|---|---|
-| O1 | 0 | answers `KP3+M3` |
+| O1 | 0 | answers `KP3+M4` |
 | O2 | 1 | reads 1 to 1,024 bytes of flash or RAM |
 | O3 | 2 | writes 1 to 96 bytes of RAM; flash and the live stack are refused |
 | O4 | 3 | calls a routine. **It can crash the unit**: it runs what it is given |
 | O5 | 4 | stores 64 bytes of an effect. Address = word offset, a multiple of 32: place 0 to 7, `0x400` words each |
-| O6 | 5 | puts a place to use. Address = place; data = program (0 to 149), pieces of 32 words (1 to 30; + 128: the effect keeps its own tail when the pad is let go), CRC-16 of the pieces as stored. Refused unless that is right |
+| O6 | 5 | puts a place to use. Address = place; data = program (0 to 149), pieces of 32 words (1 to 30; + 128: the effect keeps its own tail when the pad is let go), CRC-16 of the pieces as stored. Refused unless that is right. The names may follow, 15 bytes: 4 characters for the display, their dots (bits 3 to 0, left to right), 10 characters for the pad's lights, filled up with 0. Without them the display has KORG's name and the lights say "New effect". M3 refuses a commit with names |
 | O7 | 6 | forgets all effects, and loads the program again. If the unit is busy it answers the same, and KORG's own effect is back at the next program change |
 
 O6 and O7 answer with the eight places: program + 1, or 0. Refusals: 1 = unknown op, 2 = a wrong length, 3 = a wrong address or program,

@@ -7,7 +7,7 @@ import { Inbox, type Port } from "jtx-panel-kit/core/port";
 export const SERVICE = [0xf0, 0x42, 0x21, 0x72, 0x7f, 0x4c] as const;
 export const IDENTITY = Uint8Array.of(0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7);
 /** What the add-on calls itself: this page's, and the ones before it. */
-export const NAME = "KP3+M3", EARLIER: readonly string[] = ["KP3+M1", "KP3+M2"];
+export const NAME = "KP3+M4", EARLIER: readonly string[] = ["KP3+M1", "KP3+M2", "KP3+M3"];
 /** Where it keeps which program each of the eight places is for (program + 1, or 0). */
 export const TABLE = 0xffe8b6;
 export const PEEK_MOST = 192;

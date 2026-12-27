@@ -16,7 +16,7 @@ import { BackView, FrontView, TopView } from "./Unit.js";
 const NAMES: Record<Step, string> = { choose: "Choose", save: "Save what is yours", version: "Its version", trial: "Test block", file: "KORG's file", mode: "Update mode", send: "Send", check: "Check" };
 const WAYS: readonly [Way, string, string][] = [
   ["practice", "Practice run: put KORG's own 1.04 on again", "Proves the lead, the driver and the way back before anything of ours is sent. Do this first."],
-  ["install", "Put kpand0ra on", "KORG's 1.04 with our add-on, M3. Over an earlier add-on too: no need to go back first. Your unit still shows 1.04 afterwards."],
+  ["install", "Put kpand0ra on", "KORG's 1.04 with our add-on, M4. Over an earlier add-on too: no need to go back first. Your unit still shows 1.04 afterwards."],
   ["back", "Go back to KORG's 1.04", "The same steps, with KORG's file untouched."],
   ["raise", "Bring a KP3+ with 1.02 to KORG's 1.04", "For an older unit, before anything else. The one way here that also changes the update mode: read the warning."],
   ["recover", "My KP3+ doesn't start any more", "Puts KORG's 1.04 on, if the unit can still show IPL."],
@@ -178,10 +178,10 @@ function Check({ app }: { app: Model }) {
       {!app.demo && (app.ports ? <><PortPicker ports={app.ports} /><p class="mute">Your KP3+ isn't in the lists? Give it a few seconds after it has started, then <button class="small" id="again-midi" disabled={app.busy} onClick={() => void app.connectMidi()}>Look again</button></p></> : app.canMidi ? <button class="main" id="midi" onClick={() => void app.connectMidi()}>Connect MIDI…</button> : <p class="bad">This browser has no MIDI. Use Chrome or Edge.</p>)}
       <div class="row"><button class={`btn ${open ? "main" : ""}`} id="ask" disabled={!open || app.busy} onClick={() => void app.ask()}>{c.is === "asking" ? "Asking…" : "Ask the unit"}</button></div>
       <div role="status" id="answer">
-        {c.is === "ours" && <p class={want === "ours" ? "good" : "bad"}>{want === "ours" ? "✓ kpand0ra M3 answers." : "kpand0ra M3 answers, so KORG's own firmware isn't on it."}</p>}
+        {c.is === "ours" && <p class={want === "ours" ? "good" : "bad"}>{want === "ours" ? "✓ kpand0ra M4 answers." : "kpand0ra M4 answers, so KORG's own firmware isn't on it."}</p>}
         {c.is === "ours" && want === "ours" && <p>Now for the new sounds: <button class="main" id="to-effects" onClick={() => (app.go("Effects"), void app.look())}>New effects</button></p>}
-        {c.is === "earlier" && <p class="bad">{want === "ours" ? `kpand0ra ${c.name} answers: an earlier add-on. M3 isn't on it${app.send.is === "done" ? ", so the update didn't go in" : ""}.` : `kpand0ra ${c.name} answers, so KORG's own firmware isn't on it.`}</p>}
-        {c.is === "other" && <p class="bad">An add-on answers that this page doesn't know, so neither M3 nor KORG's own firmware is on it. Is this page out of date? Load it again.</p>}
+        {c.is === "earlier" && <p class="bad">{want === "ours" ? `kpand0ra ${c.name} answers: an earlier add-on. M4 isn't on it${app.send.is === "done" ? ", so the update didn't go in" : ""}.` : `kpand0ra ${c.name} answers, so KORG's own firmware isn't on it.`}</p>}
+        {c.is === "other" && <p class="bad">An add-on answers that this page doesn't know, so neither M4 nor KORG's own firmware is on it. Is this page out of date? Load it again.</p>}
         {c.is === "original" && <p class={want === "stock" ? "good" : "bad"}>{want === "stock" ? "✓ It answers, without kpand0ra: KORG's own firmware." : "It answers, but kpand0ra isn't on it."}</p>}
         {c.is === "silent" && <p class="bad">Nothing answers. See “It works, but doesn't answer” below.</p>}
       </div>

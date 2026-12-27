@@ -1,5 +1,5 @@
-; KP3+ SysEx add-on, firmware 1.04-M3 (build.py puts it in Korg's stock 1.04). H8S/2215, advanced mode, linked at 0x3EAB0
-; in the free end of the flash. How it is installed: README.md. **M3 has not been on a KP3+**; the part it shares with M1 has, since 26 Dec 2026.
+; KP3+ SysEx add-on, firmware 1.04-M4 (build.py puts it in Korg's stock 1.04). H8S/2215, advanced mode, linked at 0x3EAB0
+; in the free end of the flash. How it is installed: README.md. **M4 has not been on a KP3+**; what it shares with M3 has, since 27 Dec 2026.
 ;
 ; Request  F0 42 21 72 7F 4C <7-in-8: op, seq, address (4), n (2), data, CRC (2)> F7
 ; Reply    F0 42 21 72 7F 4C <op+0x40> <seq> <address, 5 x 7 bits, LSB first> <n, 3 x 7 bits> <7-in-8 data> F7
@@ -304,6 +304,9 @@ septets:
         bne     septets:16
         rts
 
+        .ifdef  M4
+name:   .ascii  "KP3+M4"
+        .else
         .ifdef  M3
 name:   .ascii  "KP3+M3"
         .else
@@ -311,6 +314,7 @@ name:   .ascii  "KP3+M3"
 name:   .ascii  "KP3+M2"
         .else
 name:   .ascii  "KP3+M1"
+        .endif
         .endif
         .endif
 name_end:

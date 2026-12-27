@@ -4,8 +4,8 @@ An effect here is a short Python function. The kit turns it into a program for t
 the unit. You don't need a KP3+ to start, nor to know the chip.
 
 **Where this stands:** the ten effects in `examples/dub.py` have run on a real KP3+, put into its memory with our own test tools, at five places of the pad each. Seven of them sounded as the
-simulator says (waveforms 0.99 alike, 1 being the same); the others have random or free-running parts that can't be lined up. `first.py` has only been in the simulator, and **the add-on that takes effects from
-you (1.04-M3) has not been on a unit**. What the simulator can't tell you is at the end.
+simulator says (waveforms 0.99 alike, 1 being the same); the others have random or free-running parts that can't be lined up. `first.py` has only been in the simulator, and **the add-on that takes effects with
+names from you (1.04-M4) has not been on a unit**; M3, before it, has. What the simulator can't tell you is at the end.
 
 ## Hear one now
 
@@ -95,7 +95,13 @@ against recordings of a KP3+).
 makes `NAME.syx`. The effect then plays in place of that program, 0 to 149, until the unit is switched off; KORG's own is untouched and comes back then. The unit answers every
 message, and the next may only be sent after that: programs that pour out a whole file at once will not do.
 
-**From the SD card** (add-on 1.04-M3, **never on a unit yet**; [the page](https://kpand0ra.jamtronix.com) takes your `.syx` files too, and makes this one):
+**Its name on the unit.** The display has four characters, and a longer name runs over the pad's lights. Say them at the end of your file; without this the kit makes them of the function's name:
+
+    NAMES = {"volume": ("VoL.", "My Volume")}
+
+First 1 to 4 of `0-9 A-Z a-z - _` and space, with a dot after any; then 1 to 10 plain characters. `K M V W X` are hard to read on that display. Files made here need M4: M3 refuses the names.
+
+**From the SD card** (add-on 1.04-M4, **never on a unit yet**; [the page](https://kpand0ra.jamtronix.com) takes your `.syx` files too, and makes this one):
 
     python fx.py card examples/dub.py dark_echo=104 tide=105 --tail
 
