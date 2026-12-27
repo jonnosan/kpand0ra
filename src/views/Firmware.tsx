@@ -54,7 +54,7 @@ function Choose({ app }: { app: Model }) {
 const Save = ({ app }: { app: Model }) => (
   <>
     <h2>Save what is yours</h2>
-    <p><b>Samples in the unit are lost whenever it is switched off</b>, and you will have to switch it off. We haven't yet checked on a unit that your PROGRAM MEMORY settings come through an update either.</p>
+    <p><b>Samples in the unit are lost whenever it is switched off</b>, and you will have to switch it off. On our unit the PROGRAM MEMORY settings came through an update, but don't count on it.</p>
     <p>To save everything, with an SD card in the unit:</p>
     <figure><FrontView mark={{ card: "" }} label="The front edge of the KP3+, with the SD card slot in the middle marked" /><figcaption>The front edge: the SD card slot</figcaption></figure>
     <ol><li>Hold SHIFT and press PROGRAM MEMORY 3 (SAVE).</li><li>Turn the PROGRAM/BPM knob to <b>ALL</b>, and press it.</li><li>Choose a file number with the knob, and press it. A number between <b>dashes</b> is free; one in <b>brackets</b> replaces the file that is there.</li><li>Choose <b>YES</b>, and press it. Wait for <b>End</b> on the display.</li><li>Take the card out.</li></ol>
@@ -117,7 +117,7 @@ function Mode({ app }: { app: Model }) {
         <p class="mute">KORG's own updater can't use the unit on this computer until you take that driver off again. Your KP3+ in normal use isn't touched by it.</p>
         <details id="undo"><summary>How to take that driver off again</summary><Undo /></details>
       </details>
-      {!windows && <p class="mute">On a Mac no driver should be needed.</p>}
+      {!windows && <p class="mute">On a Mac no driver is needed.</p>}
       <h3>3. Find it</h3>
       <div class="row"><button class="main" id="find" disabled={app.busy || (!app.demo && !app.canUsb)} onClick={() => void app.find()}>{u.is === "looking" ? "Looking…" : "Find my KP3+…"}</button>
         <span class="mute">Your browser lists it as KP3+ Version up mode.</span>
