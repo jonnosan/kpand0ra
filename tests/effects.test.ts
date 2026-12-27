@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { sha256 } from "../src/bytes.js";
 import { demoRecipe, demoStock, DemoUnit } from "../src/demo.js";
 import { build } from "../src/firmware.js";
-import { cardFile, clash, EFFECTS, FACTORY, FORGET, message, NAMES, openEffects, orders, programOf, type Placed } from "../src/effects.js";
+import { cardFile, clash, EFFECTS, FACTORY, FORGET, message, NAMES, openEffects, orders, programOf, type Order, type Placed } from "../src/effects.js";
 import { Model } from "../src/model.js";
-import { askButton, crc16, pack7, parseButton, parseRefusal, SERVICE, Unit, unpack7 } from "../src/monitor.js";
+import { askButton, crc16, pack7, parseButton, parseRefusal, SERVICE, TABLE, Unit, unpack7 } from "../src/monitor.js";
 import type { Port } from "../kit/src/core/port.js";
 import card from "./vectors/card.json";
 
@@ -41,6 +41,21 @@ describe("effects", () => {
     const [first] = orders(eight[0] as Placed, 0);
     expect(openEffects(Uint8Array.from([...f, ...message(first as never, 0)]), "x").length).toBe(7);
   });
+  it("messages that are whole, but not what the unit takes, refuse the file", () => {
+    const one = orders({ effect: EFFECTS[1] as never, program: 5 }, 2), last = one[one.length - 1] as Order, first = one[0] as Order, n = (last.data[1] ?? 0) & 0x7f;
+    const file = (...o: Order[]) => Uint8Array.from(o.flatMap((x) => [...message(x, 0)])), body = one.slice(0, -1), end = (...d: number[]): Order => ({ ...last, data: Uint8Array.of(...d) }), [p = 0, , hi = 0, lo = 0] = last.data;
+    expect(openEffects(file(...one), "x").length).toBe(1);
+    const blank = Array.from({ length: 32 }, (_, i): Order => ({ op: 4, at: 0x800 + 32 * i, data: new Uint8Array(64) })), sum = crc16(new Uint8Array(31 * 64));
+    const bad: Record<string, Uint8Array> = {
+      "wrong sum": file(...body, end(p, n, hi, lo ^ 1)), "a piece missing": file(...body.slice(1), last), "program 150": file(...body, end(150, n, hi, lo)), "no pieces": file(...body, end(p, 0, 0xff, 0xff)),
+      "31 pieces": file(...blank, end(p, 31, sum >> 8, sum & 255)), "place 8": file(...body, last, { ...last, at: 8 }), "a commit far away": file(...body, last, { ...last, at: 0x80000002 }), "a short commit": file(...body, last, end(p, n, hi)),
+      "a store at 0x2000": file(...one, { ...first, at: 0x2000 }), "a store out of step": file(...one, { ...first, at: 0xc10 }), "a short store": file(...one, { ...first, data: new Uint8Array(62) }), "stores only": file(...body),
+    };
+    for (const [what, f] of Object.entries(bad)) expect(() => openEffects(f, "x"), what).toThrow(/Nothing was taken/);
+    const high = file(...one), at = 6; // a byte above 0x7F that unpacks to the same
+    high[at] = (high[at] ?? 0) | 0x80;
+    expect(() => openEffects(high, "x")).toThrow();
+  });
   it("eight at most, and no program twice", () => {
     expect(clash(eight)).toBe("");
     expect(clash([...eight, { effect: EFFECTS[8] as never, program: 1 }])).toMatch(/untick 1/);
@@ -62,6 +77,7 @@ describe("effects", () => {
 describe("giving them to the unit", () => {
   it("all eight, and back; the unit's list is what was asked for", async () => {
     const d = await ready(), u = new Unit(d.port(), 200);
+    expect(TABLE).toBe(0xffe8b6); // firmware/fx.s, TAB
     let last = [0, 0];
     await u.give(eight, (a, b) => (last = [a, b]));
     expect(last[0]).toBe(last[1]);
@@ -84,6 +100,19 @@ describe("giving them to the unit", () => {
     }), 50);
     await expect(bad.give(eight.slice(0, 1), () => undefined)).rejects.toThrow(/refused it \(5\)/);
     expect([...d.table]).toEqual(Array(8).fill(0));
+  });
+  it("only the answer to this very message counts", async () => {
+    const d = await ready(), twist = (f: (m: Uint8Array) => Uint8Array): Unit => { const p = d.port(); return new Unit({ ...p, name: "x", close: p.close, send: p.send, listen: (fn) => p.listen((m) => fn(f(m.slice()))) }, 20); };
+    const one = eight.slice(0, 1), seq = twist((m) => ((m[7] = ((m[7] ?? 0) + 1) & 127), m)), kind = twist((m) => ((m[6] = m[6] === 0x44 ? 0x45 : 0x44), m));
+    for (const u of [seq, kind]) await expect(u.give(one, () => undefined)).rejects.toThrow(/stopped answering/);
+    const late = twist((m) => (m[6] === 0x44 ? Uint8Array.from([...SERVICE, 0x7f, ((m[7] ?? 0) + 1) & 127, 0, 0, 0, 0, 0, 2, 0, 0, 0xf7]) : m));
+    await expect(late.give(one, () => undefined)).rejects.toThrow(/stopped answering/); // another message's refusal is none of this one
+    const liar = twist((m) => (m[6] === 0x45 ? Uint8Array.from([...m.subarray(0, 16), ...pack7([9, 0, 0, 0, 0, 0, 0, 0]), 0xf7]) : m));
+    await expect(liar.give(one, () => undefined)).rejects.toThrow(/doesn't list/);
+    const keeps = twist((m) => (m[6] === 0x46 ? Uint8Array.from([...m.subarray(0, 16), ...pack7([9, 0, 0, 0, 0, 0, 0, 0]), 0xf7]) : m));
+    await expect(keeps.forget()).rejects.toThrow(/let go/);
+    const swapped = twist((m) => (m.length === 812 ? ((m[7] = 7 - (m[7] ?? 0)), m) : m));
+    expect(await swapped.buttons()).toBeNull();
   });
   it("a busy unit is asked again, then left alone; a silent one is given up", async () => {
     const d = await ready(), busy = (times: number): Port => {

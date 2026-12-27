@@ -91,7 +91,7 @@ function File({ app }: { app: Model }) {
         {f.is === "checking" && <p>Checking…</p>}
         {f.is === "bad" && <p class="bad">{f.why}</p>}
         {f.is === "ready" && <><p class="good">✓ KORG's 1.04{app.demo ? " (made up, for the demo)" : ""}, unchanged</p>
-          {app.puts === "ours" ? <p class="good">✓ Our add-on is in it: about 800 bytes. The first 8 KB, which holds the update mode, is the same as KORG's.</p> : <p>It will be sent exactly as it is.</p>}</>}
+          {app.puts === "ours" ? <p class="good">✓ Our add-on is in it: less than 3 KB. The first 8 KB, which holds the update mode, is the same as KORG's.</p> : <p>It will be sent exactly as it is.</p>}</>}
       </div>
       <p class="mute">The page opens the file on your computer. Nothing is uploaded.{!app.demo && " This browser keeps it for your next visit."} {!app.demo && f.is === "ready" && <button class="btn small" id="forget" disabled={app.busy} onClick={() => app.forgetFile()}>Forget it</button>}</p>
     </>

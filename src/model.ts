@@ -22,7 +22,10 @@ export type SendState = { is: "none" } | { is: "running"; confirmed: number } | 
 export type TrialState = { is: "none" } | { is: "running" } | { is: "passed" } | { is: "no"; why: string };
 export type CheckState = { is: "none" } | { is: "asking" } | Heard;
 /** Effects on their way to the unit; "done" and "gone" say what it has now. */
-export type GiveState = { is: "none" } | { is: "running"; done: number; of: number } | { is: "done"; at: string } | { is: "gone" } | { is: "failed"; why: string };
+export type GiveState = { is: "none" } | { is: "running"; done: number; of: number } | { is: "done"; button: boolean } | { is: "gone" } | { is: "failed"; why: string };
+/** The unit answers the same whether it could load the program afresh or was too busy to. */
+export const LATEST = "The one that was playing may go on until you choose a program.";
+const UNSURE = "The unit may still have some of them. Switch it off, take out a card with 00.syx on it, and switch it on: KORG's effects are back then.";
 export type CompareState = { is: "none" } | { is: "running"; done: number } | { is: "same" } | { is: "bad"; why: string };
 
 export class Model {
@@ -46,8 +49,12 @@ export class Model {
   /** what the unit's PROGRAM MEMORY buttons hold, or null: not asked, and taken to be as they leave the factory */
   read: readonly Button[] | null = null;
   given: GiveState = { is: "none" };
-  /** what the unit said when it was asked which effects it has: programs */
+  /** what the unit said when it was last asked which effects it has: programs. Null: not known (any more) */
   has: readonly number[] | null = null;
+  /** its buttons were asked for, whether or not it said */
+  asked = false;
+  /** our add-on has answered, and the link hasn't gone since: effects may be sent */
+  private met = false;
   /** an attempt broke off after the unit may have begun to erase, and none has ended well since: it won't start normally */
   hurt = false;
   /** the owner has asked to stop, and must say it again */
@@ -356,7 +363,9 @@ export class Model {
     this.ports = new MidiPorts(access);
     this.ports.watch((link) => {
       // What the unit answered stays when its port goes: it goes whenever the unit is switched off, as the next step asks. Another port is another unit.
-      if (link === "open" && this.check.is !== "asking" && this.answeredOn !== this.portNames()) (this.check = { is: "none" }), this.stranger();
+      if (link === "open" && this.check.is !== "asking" && this.answeredOn !== this.portNames()) this.check = { is: "none" };
+      // but it may have been switched off meanwhile, or be another unit with the same name: the effects are not taken for granted
+      if (link !== "open" || this.answeredOn !== this.portNames()) this.stranger();
       this.tell();
     });
   }
@@ -370,6 +379,7 @@ export class Model {
     const p = this.midi();
     if (this.busy || !p) return;
     this.check = { is: "asking" };
+    this.stranger();
     this.answeredOn = this.portNames();
     this.compared = { is: "none" };
     this.tell();
@@ -377,6 +387,7 @@ export class Model {
     try {
       this.check = await unit.who();
       if (this.check.is !== "silent") this.hurt = false; // it runs
+      this.met = this.check.is === "ours";
     } catch (e) {
       this.check = { is: "silent" };
       this.said = (e as Error).message;
@@ -414,6 +425,8 @@ export class Model {
   private stranger() {
     this.read = null;
     this.has = null;
+    this.asked = false;
+    this.met = false;
     if (this.given.is !== "running") this.given = { is: "none" };
   }
   get buttons(): readonly Button[] {
@@ -464,20 +477,26 @@ export class Model {
     return cardFile(this.placed);
   }
 
+  /** Whether effects can be sent now. */
+  get reachable(): boolean {
+    return this.met && this.check.is === "ours" && !!this.midi();
+  }
   reading = false;
   /** Asks the unit who it is, then, if it has our add-on, what its buttons hold and which effects it has. */
   async look() {
     if (this.busy) return;
-    this.stranger();
     await this.ask();
-    if (this.check.is === "ours") await this.withUnit(async (u) => {
-      this.read = await u.buttons();
-      this.has = (await u.table())?.filter((n) => n >= 0) ?? null;
+    if (this.reachable) await this.withUnit(async (u) => {
+      const has = await u.table(), read = await u.buttons();
+      if (!this.met) return; // it went away meanwhile
+      this.has = has?.filter((n) => n >= 0) ?? null;
+      this.read = read;
+      this.asked = true;
     });
   }
   private async withUnit(work: (u: Unit) => Promise<void>) {
     const p = this.midi();
-    if (this.busy || !p) return;
+    if (!p) return; // the callers have looked whether something else is going on
     this.reading = true;
     this.tell();
     const port = this.logged(p), unit = new Unit(port, this.demo ? 60 : 2_000);
@@ -495,32 +514,36 @@ export class Model {
   /** The chosen effects to the unit, in place of any it has: until it is switched off. */
   async give() {
     const all = this.placed;
-    if (this.busy || this.check.is !== "ours" || !this.midi() || !all.length || this.clash) return;
+    if (this.busy || !this.reachable || !all.length || this.clash) return;
     this.said = "";
+    this.given = { is: "running", done: 0, of: 1 };
     await this.withUnit(async (u) => {
       this.has = null;
       try {
         await u.give(all, (done, of) => ((this.given = { is: "running", done, of }), this.tell()));
-        this.given = { is: "done", at: all.map((p) => p.program).join(", ") };
+        if (!this.met) throw new Error("The connection went away.");
+        this.given = { is: "done", button: all.some((p) => this.buttons.some((b) => b.program === p.program)) };
         this.has = all.map((p) => p.program);
       } catch (e) {
-        const back = await u.forget().then(() => true, () => false);
+        const back = await u.forget().then(() => this.met, () => false);
         if (back) this.has = [];
-        this.given = { is: "failed", why: `${(e as Error).message} ${back ? "The unit has KORG's effects again." : "Switch it off and on: KORG's effects come back then."}` };
+        this.given = { is: "failed", why: `${(e as Error).message} ${back ? `The new effects are gone from the unit. ${LATEST}` : UNSURE}` };
       }
     });
   }
   async takeBack() {
-    if (this.busy || this.check.is !== "ours") return;
+    if (this.busy || !this.reachable) return;
     this.said = "";
+    this.given = { is: "none" };
     await this.withUnit(async (u) => {
       try {
         await u.forget();
+        if (!this.met) throw new Error("The connection went away.");
         this.given = { is: "gone" };
         this.has = [];
       } catch (e) {
         this.has = null;
-        this.given = { is: "failed", why: `${(e as Error).message} Switch it off and on: KORG's effects come back then.` };
+        this.given = { is: "failed", why: `${(e as Error).message} ${UNSURE}` };
       }
     });
   }
@@ -529,7 +552,12 @@ export class Model {
   }
   /** `tap` would close the port with itself; the port is kept for the next question. */
   private logged(p: Port): Port {
-    return tap({ ...p, name: p.name, send: (m, at) => p.send(m, at), listen: (f) => p.listen(f), close: () => undefined }, (d, m) => this.log.add(d, m));
+    const names = this.portNames();
+    const send: Port["send"] = (m, at) => {
+      if (this.portNames() !== names) throw new Error("Another MIDI port was chosen meanwhile."); // the rest is not for that unit
+      p.send(m, at);
+    };
+    return tap({ ...p, name: p.name, send, listen: (f) => p.listen(f), close: () => undefined }, (d, m) => this.log.add(d, m));
   }
   get firmware(): string {
     const u = this.demo ? "demo unit, " : "";

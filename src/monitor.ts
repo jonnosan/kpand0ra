@@ -9,7 +9,7 @@ export const IDENTITY = Uint8Array.of(0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7);
 /** What the add-on calls itself: this page's, and the ones before it. */
 export const NAME = "KP3+M3", EARLIER: readonly string[] = ["KP3+M1", "KP3+M2"];
 /** Where it keeps which program each of the eight places is for (program + 1, or 0). */
-const TABLE = 0xffe8b6;
+export const TABLE = 0xffe8b6;
 export const PEEK_MOST = 192;
 
 /** Seven bytes into eight: first one with their top bits, bit 0 for the first. */
@@ -120,6 +120,8 @@ export class Unit {
       if (!b) return null;
       out.push(b);
     }
+    // KORG's firmware takes nothing of ours for 0.6 s after a dump
+    await new Promise((ok) => setTimeout(ok, Math.min(700, this.ms)));
     return out;
   }
   /** The programs that effects are played in place of now, by place; -1 for an empty one. Null: no answer. */

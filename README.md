@@ -15,7 +15,7 @@ place, a length and a SHA-256, and the owner brings the file.
 - **Make your own effects:** [effects/](effects/), a kit in Python with a simulator; no KP3+ needed to begin
 - **Source code of the add-on:** [firmware/](firmware/), with the script that builds the same file as the page
 - **Something wrong?** [Report a bug](https://github.com/jonnosan/kpand0ra/issues/new)
-- **How to use it:** the page's Firmware and Help tabs. Chrome or Edge on a computer; elsewhere only the demo works
+- **How to use it:** the page's Firmware and Help tabs. Chrome or Edge on a computer; elsewhere the demo works, and the file for the SD card can be made
 - **What the page must do, and what is missing:** [docs/checklist.md](docs/checklist.md)
 - **Whose work is in it:** [THIRD-PARTY.md](THIRD-PARTY.md)
 

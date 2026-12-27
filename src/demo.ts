@@ -5,7 +5,7 @@ import { same, sha256, toHex } from "./bytes.js";
 import { HEADER, OURS, type Recipe } from "./firmware.js";
 import { BLOCK, BLOCKS, HEAD, IMAGE } from "./loader.js";
 import { COMMIT, FACTORY, FORGET, openEffects, PLACES, STORE } from "./effects.js";
-import { crc16, IDENTITY, NAME, pack7, SERVICE, unpack7 } from "./monitor.js";
+import { crc16, IDENTITY, NAME, pack7, SERVICE, TABLE, unpack7 } from "./monitor.js";
 import { WireError, type Wire } from "./wire.js";
 
 /** Where the unit's flash can be erased, in bytes. */
@@ -271,6 +271,7 @@ export class DemoUnit {
       if (at >= PLACES || program >= 150) return 3;
       if (d.length !== 4 || n < 1 || n > 30) return 2;
       const whole = crc16(this.bank.subarray(at * 0x800, at * 0x800 + n * 64)) === ((hi << 8) | lo);
+      if (whole) this.table.forEach((x, i) => x === program + 1 && (this.table[i] = 0)); // a program has one effect
       this.table[at] = whole ? program + 1 : 0;
       return whole ? this.table.slice() : 5;
     }
@@ -296,7 +297,7 @@ export class DemoUnit {
     const at = new DataView(b.buffer).getUint32(2), n = ((b[6] ?? 0) << 8) | (b[7] ?? 0);
     const said = this.effect(op, at, b.slice(8, -2));
     if (typeof said === "number") return Uint8Array.from([...SERVICE, 0x7f, seq, 0, 0, 0, 0, 0, said, 0, 0, 0xf7]);
-    const d = said ?? (op === 0 ? Uint8Array.from(NAME, (c) => c.charCodeAt(0)) : at >= 0x40000 ? this.table.slice() : this.flash.slice(at, at + n));
+    const d = said ?? (op === 0 ? Uint8Array.from(NAME, (c) => c.charCodeAt(0)) : at === TABLE && n === PLACES ? this.table.slice() : at >= 0x40000 ? new Uint8Array(n) : this.flash.slice(at, at + n));
     const sevens = (v: number, k: number) => Array.from({ length: k }, (_, i) => Math.floor(v / 2 ** (7 * i)) & 0x7f);
     return Uint8Array.from([...SERVICE, op + 0x40, seq, ...sevens(at, 5), ...sevens(d.length, 3), ...pack7(d), 0xf7]);
   }
