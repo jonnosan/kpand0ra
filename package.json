@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "jtx-panel-kit": "git+https://github.com/jonnosan/jtx-panel-kit.git#d6796260269e2b0cf1cff6276d3210fcf3c71282",
+    "jtx-panel-kit": "git+https://github.com/jonnosan/jtx-panel-kit.git#0693c2a70d3d627b7edf38729a9a1d5413f0f5dd",
     "preact": "11.2.0"
   },
   "devDependencies": {

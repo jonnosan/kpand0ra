@@ -150,7 +150,8 @@ export const demoRecipe = () => (demoMade ??= (async () => {
   const file = demoStock(), stock = file.slice(HEADER), ours = stock.slice();
   const edits = await Promise.all(OURS.edits.map(async (e) => {
     ours.set(Uint8Array.from(e.now.match(/../g) ?? [], (h) => parseInt(h, 16)), e.at);
-    return { ...e, was: { ...e.was, sha256: await sha256(stock.subarray(e.was.at, e.was.at + e.was.length)) } };
+    const was = e.was;
+    return was ? { ...e, was: { ...was, sha256: await sha256(stock.subarray(was.at, was.at + was.length)) } } : e;
   }));
   return { version: OURS.version, file: await sha256(file), stock: await sha256(stock), result: await sha256(ours), edits };
 })());

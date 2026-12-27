@@ -24,7 +24,7 @@ describe("the firmware file", () => {
   });
   it("a recipe that would touch the first 8 KB, or doesn't fit, makes nothing", async () => {
     const r = await demoRecipe(), image = demoStock().slice(0x100), [e] = r.edits;
-    if (!e) throw new Error();
+    if (!e?.was) throw new Error();
     await expect(build(image, { ...r, edits: [{ ...e, at: 0x1ffe }] })).rejects.toThrow();
     await expect(build(image, { ...r, edits: r.edits.slice(1) })).rejects.toThrow();
     await expect(build(image, { ...r, edits: [{ ...e, was: { ...e.was, sha256: "00" } }, ...r.edits.slice(1)] })).rejects.toThrow();
