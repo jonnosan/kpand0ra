@@ -49,4 +49,4 @@ moment may leave it without an update mode.** So that is a way of its own, with 
 
 `KP3_ZIP` (KORG's KP3PlusUpdater_0104.zip) adds the tests that need KORG's file; they are skipped without it.
 
-Licence: [MIT](LICENSE).
+Licence: [MIT](LICENSE). The licence covers this project's own code and drawings. It gives no rights in the firmware of the KORG KAOSS PAD KP3+, which belongs to KORG and is not in this repository.
