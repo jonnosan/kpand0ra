@@ -32,7 +32,7 @@ const NAMED = 15;
 /** Both names as the unit takes them: four characters, a byte with their dots, ten characters. */
 export function namesOf(shows: string, lights: string): Uint8Array {
   const m = [...shows.matchAll(/([-_ 0-9A-Za-z])(\.?)/g)], out = new Uint8Array(NAMED).fill(0x20, 0, 4);
-  if (m.map((x) => x[0]).join("") !== shows || !shows.trim() || m.length > 4 || !/^[ -~]{1,10}$/.test(lights)) throw new Error("A name the unit can't show");
+  if (m.map((x) => x[0]).join("") !== shows || !/[^ .]/.test(shows) || m.length > 4 || !/^[ -~]{1,10}$/.test(lights)) throw new Error("A name the unit can't show");
   m.forEach((x, i) => { out[i] = (x[1] ?? "").charCodeAt(0); if (x[2]) out[4] = (out[4] ?? 0) | (8 >> i); });
   out.set(Array.from(lights, (c) => c.charCodeAt(0)), 5);
   return out;

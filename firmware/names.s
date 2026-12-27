@@ -8,6 +8,7 @@
 NAMES   = 0xFFE930      ; 8 x 16: the display's 4 characters, their dots, 10 characters for the lights, 0. First byte of either name 0 = none
 WORDS   = 0x267D2       ; Korg's words for the display, 5 bytes each
 LONG    = 0xFFBB80      ; the name in the record in RAM: up to 10 characters, line feed, 0; what follows at +12 is something else
+REDRAW  = 0x704A        ; draws the program's word and name, as a program change ends. Clobbers any register
 SLOTS   = 0xC3A8        ; what stock calls once the record is there
 
 ; ---- a commit's data is in BUF: er1 = place, r5 = its length. The names of that place, or none. Clobbers er0-er3
@@ -21,7 +22,7 @@ namein: shll.l  #2,er1
         bne     ni9
         mov.l   #BUF+12,er2
         mov.b   #4,r3l
-ni1:    mov.b   @er2+,r0l               ; any byte will do: the display's code leaves out what it can't draw
+ni1:    mov.b   @er2+,r0l               ; any byte does no harm: a character the display can't draw leaves the old one standing
         mov.b   r0l,@er1
         adds    #1,er1
         dec.b   r3l

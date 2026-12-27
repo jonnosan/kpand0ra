@@ -12,14 +12,14 @@ been on one since 27 Dec 2026 and took eight effects over USB; it has no names (
 | S1 | [`mon.s`](mon.s) | the messages, and ops 0 to 3 (H8S assembly). Its head says which messages it answers |
 | S2 | [`fx.s`](fx.s) | ops 4 to 6: effects of your own, in place of a program's |
 | S3 | [`starter.inc`](starter.inc) | a small program for the effects chip that fetches such an effect; its listing is in it |
-| S4 | [`build.py`](build.py) | builds the firmware from S1 to S3, S5 and S6 (3,066 bytes) and KORG's file, and refuses if anything but eleven known places would change |
+| S4 | [`build.py`](build.py) | builds the firmware from S1 to S3, S5 and S6 (3,070 bytes) and KORG's file, and refuses if anything but eleven known places would change |
 | S5 | [`card.s`](card.s) | the same effects from `00.syx` on the SD card, at switch-on |
 | S6 | [`names.s`](names.s) | an effect's own name on the display and on the pad's lights, and full FX DEPTH when a PROGRAM MEMORY button brings it |
 
     python3 firmware/build.py KP3Plus.VSB OUTDIR
 
 With the source as it stands the image is byte for byte the one the page makes, SHA-256
-`6c6fbf466eb19e1c772e81197ee3978a9d15fdecb400d33323f9e30edf228e51`, and the script checks it.
+`e263c3577497fd9f9e0cec2da914f4a3b68b75aa6b08727315b4cf0d19f7280e`, and the script checks it.
 
 ## What it answers
 

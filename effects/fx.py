@@ -28,15 +28,15 @@ def effects(path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     for f in mod.EFFECTS:                                   # what the unit shows: from the file's NAMES, or made of the function's name
-        plain = f.__name__.replace("_", "")
-        f.names = names(*getattr(mod, "NAMES", {}).get(f.__name__, (plain[:4], f.__name__.replace("_", " ").title()[:10])))
+        plain = re.sub(r"[^0-9A-Za-z]", "", f.__name__) or "FX"
+        f.names = names(*getattr(mod, "NAMES", {}).get(f.__name__, (plain[:4], re.sub(r"[^0-9A-Za-z]+", " ", f.__name__).strip().title()[:10] or "FX")))
     return {f.__name__: f for f in mod.EFFECTS}
 
 
 def names(shows, lights):
     """As the unit takes them: `shows` for its display, up to 4 of 0-9 A-Z a-z - _ and space, a dot after any; `lights` runs over the pad, up to 10 characters"""
     m = re.findall(r"([-_ 0-9A-Za-z])(\.?)", shows)
-    if "".join(a + b for a, b in m) != shows or not shows.strip() or len(m) > 4 or not re.fullmatch(r"[ -~]{1,10}", lights):
+    if "".join(a + b for a, b in m) != shows or not shows.strip(" .") or len(m) > 4 or not re.fullmatch(r"[ -~]{1,10}", lights):
         raise ValueError(f"NAMES: {shows!r}, {lights!r}: 1 to 4 of 0-9 A-Z a-z - _ and space, a dot after any; then 1 to 10 plain characters")
     return "".join(a for a, _ in m).ljust(4).encode() + bytes([sum(8 >> i for i, (_, b) in enumerate(m) if b)]) + lights.encode().ljust(10, b"\0")
 

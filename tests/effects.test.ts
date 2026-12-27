@@ -58,7 +58,7 @@ describe("effects", () => {
   });
   it("names go with the effect, and come back out of a file", () => {
     expect([...namesOf("d.A.", "0123456789")]).toEqual([0x64, 0x41, 0x20, 0x20, 0x0c, ...[..."0123456789"].map((c) => c.charCodeAt(0))]);
-    for (const [a, b] of [["", "a"], ["  ", "a"], ["abcde", "a"], [".a", "a"], ["a..", "a"], ["a!", "a"], ["é", "a"], ["a", ""], ["a", "x".repeat(11)], ["a", "\n"], ["a", "b\n"]] as const) expect(() => namesOf(a, b), a + b).toThrow();
+    for (const [a, b] of [["", "a"], ["  ", "a"], [" .", "a"], ["abcde", "a"], [".a", "a"], ["a..", "a"], ["a!", "a"], ["é", "a"], ["a", ""], ["a", "x".repeat(11)], ["a", "\n"], ["a", "b\n"]] as const) expect(() => namesOf(a, b), a + b).toThrow();
     expect(readNames(namesOf("a.bcd.", "~"))).toEqual({ shows: "a.bcd.", lights: "~" });
     const back = openEffects(cardFile(eight), "mine").map((p) => p.effect);
     expect(back.map((e) => [e.name, e.shows])).toEqual(eight.map((p) => [p.effect.name, p.effect.shows]));

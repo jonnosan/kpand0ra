@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VSB_SIZE = 0x40100
 VSB_SHA256 = "3866a47072c37689d8f490a5e8d7bff319dac022deb388d8bda0ee9983e13183"
 IMAGE_SHA256 = "1556b6f9a718393a95eef3d7dc39defd1c9f6e2afaaf244f84c62d3765e0913b"
-RESULT_SHA256 = "6c6fbf466eb19e1c772e81197ee3978a9d15fdecb400d33323f9e30edf228e51"  # change it with the source
+RESULT_SHA256 = "e263c3577497fd9f9e0cec2da914f4a3b68b75aa6b08727315b4cf0d19f7280e"  # change it with the source
 AS, LD, OBJDUMP, OBJCOPY, NM = (os.path.join(os.environ.get('H8_BIN', ''), 'h8300-elf-' + x) for x in ('as', 'ld', 'objdump', 'objcopy', 'nm'))
 HOOK = 0x12334
 # eight more places of KORG's code (which bytes stand there is settled by IMAGE_SHA256): this many -> a jsr to ours, then nops

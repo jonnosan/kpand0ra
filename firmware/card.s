@@ -205,7 +205,7 @@ me9:    sub.b   r0l,r0l                 ; Z set
 me8:    rts
 
 ; ---- from the main loop, while commits wait: all of them, once slot 1 may be lent and no dump runs (as mon_do asks); then the program afresh with HOLD, the
-; held place and FX DEPTH as they are now: put in the memory's place as WRITE does (0x5BE6), and recalled. Clobbers er0, er1
+; held place and FX DEPTH as they are now (with M4 a lent program is at full FX DEPTH): put in the memory's place as WRITE does (0x5BE6), and recalled. Clobbers er0, er1
 notes:  mov.b   @DUMPING:32,r0l
         bne     no9:16
         mov.b   @SDUMP:32,r0l
@@ -250,6 +250,9 @@ no2:    mov.l   @er7+,er4
         mov.b   @DEPTH:32,r0l
         mov.b   r0l,@MEMORY+6:32
         jsr     @RECALL:24
+        .ifdef  M4
+        jsr     @REDRAW:24              ; stock drew the display and the lights before the names were there; a recall doesn't draw
+        .endif
 no4:    mov.l   @er7+,er6
         mov.l   @er7+,er5
         mov.l   @er7+,er4

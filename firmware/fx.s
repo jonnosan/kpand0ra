@@ -2,7 +2,7 @@
 ;
 ; op 4 store    address = word offset in the bank, a multiple of 32; data = 64 bytes. The place it falls in is empty from then on
 ; op 5 commit   address = place 0-7; data = program 0-149, pieces of 32 words 1-30 (+ 0x80: the effect keeps its own tail), CRC-16 (2) of those pieces as they are in the bank
-;               with M4 the data may go on with the effect's names, 15 bytes more: 4 characters and their dots for the display (bits 0-3, left to right),
+;               with M4 the data may go on with the effect's names, 15 bytes more: 4 characters and their dots for the display (bits 3 to 0, left to right),
 ;               10 characters for the pad's lights, filled up with 0. Without them: Korg's word on the display, "New effect" on the lights
 ; op 6 forget   no data: every place is empty; stock again from the next program change
 ; 5 and 6 answer with the table: 8 bytes, program + 1 or 0. Refusals 4 = the unit is busy with slot 1, 5 = no end or a wrong CRC.

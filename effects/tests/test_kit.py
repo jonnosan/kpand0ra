@@ -117,7 +117,7 @@ def test_names():
     assert fx.effects(HERE / "examples/first.py")["volume"].names == b"volu\0Volume" + bytes(4)
     plain, named = fx.messages([0x4804], 104), fx.messages([0x4804], 104, names=fx.names("a", "b"))
     assert plain[:-1] == named[:-1] and len(named[-1]) > len(plain[-1])
-    for bad in (("", "a"), ("  ", "a"), ("abcde", "a"), (".a", "a"), ("a..", "a"), ("a!", "a"), ("é", "a"), ("a", ""), ("a", "x" * 11), ("a", "\n"), ("a", "b\n")):
+    for bad in (("", "a"), ("  ", "a"), (" .", "a"), ("abcde", "a"), (".a", "a"), ("a..", "a"), ("a!", "a"), ("é", "a"), ("a", ""), ("a", "x" * 11), ("a", "\n"), ("a", "b\n")):
         with pytest.raises(ValueError):
             fx.names(*bad)
 

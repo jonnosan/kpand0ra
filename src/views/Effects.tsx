@@ -76,7 +76,7 @@ export function EffectsView({ app }: { app: Model }) {
   return (
     <>
       <h2 class="lead">New effects <Untested part="give" /></h2>
-      <p class="intro">Tick up to eight. They go on the eight PROGRAM MEMORY buttons, one press away after you switch on. Each takes the place of one of KORG's programs, which is back as soon as the unit starts without the card. A button that holds a new effect starts it at full FX DEPTH, whatever you had stored for KORG's; your own setting stays stored.</p>
+      <p class="intro">Tick up to eight. They go on the eight PROGRAM MEMORY buttons, one press away after you switch on. Each takes the place of one of KORG's programs, which is back as soon as the unit starts without the card. A PROGRAM MEMORY button always starts a new effect at full FX DEPTH, and so does the card at switch-on, whatever depth is stored. The slider then works as usual. What you have stored stays, unless you use WRITE yourself.</p>
       <audio ref={audio} onEnded={() => setNow("")} />
       <ul class="list">{app.effects.map((e) => <One key={e.id} app={app} e={e} playing={now === e.id} play={() => play(e.id)} />)}</ul>
       <p class="mute">What you hear is our own loop through a simulation of the effect, not a recording of a KP3+.</p>
