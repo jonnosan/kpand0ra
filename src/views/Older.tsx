@@ -12,7 +12,7 @@ export function Older({ app }: { app: Model }) {
     <div id="older">
       <h3>First bring it to KORG's 1.04</h3>
       <p>Nothing was sent to it just now. {app.way === "recover" && <>If an update from 1.02 broke off, the unit still says 1.02: go on with this. </>}<b>If it has 1.02, this page can do it</b>, with KORG's own file. <Untested part="raise" /></p>
-      <button class="btn main" id="raise" disabled={app.busy} onClick={() => app.begin("raise")}>Bring it from 1.02 to 1.04</button>
+      <button class="main" id="raise" disabled={app.busy} onClick={() => app.begin("raise")}>Bring it from 1.02 to 1.04</button>
       <details id="korgs"><summary>With KORG's own updater instead (any older version) <Untested part="older" /></summary>
       <p class="warn"><b>This update must not be interrupted.</b> Near its end the unit also rewrites the part that holds its update mode. If the power fails just then, it may not show IPL again, and would need service. Use a wall socket nobody will knock, keep the computer on its charger and awake, and touch nothing until KORG's updater says it has finished.</p>
       <div class="row" role="group" aria-label="Your computer">{([["windows", "Windows"], ["mac", "Mac"]] as const).map(([v, t]) => <button key={v} class={`btn small ${on === v ? "lit" : ""}`} id={`older-${v}`} aria-pressed={on === v} onClick={() => setOn(v)}>{t}</button>)}</div>

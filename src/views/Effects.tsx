@@ -1,6 +1,6 @@
 /** New effects: choose, hear, place them, then into 00.syx for the SD card or straight to the unit. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { PortPicker } from "../../kit/src/view/PortPicker.js";
+import { PortPicker } from "jtx-panel-kit/view/PortPicker";
 import { clips } from "../clips.js";
 import { CARD_FILE, NAMES, programOf, PROGRAMS, type Effect, type Spot } from "../effects.js";
 import { LATEST, type Model } from "../model.js";
@@ -18,7 +18,7 @@ function One({ app, e, playing, play }: { app: Model; e: Effect; playing: boolea
       <p>{e.what}</p>
       {e.x && <p class="mute"><b>X</b> {e.x} · <b>Y</b> {e.y}</p>}
       <div class="row">
-        {!e.own && <button class="btn small play" aria-pressed={playing} aria-label={playing ? `Stop ${e.name}` : `Hear ${e.name}`} onClick={play}>{playing ? "■ Stop" : "▶ Hear it"}</button>}
+        {!e.own && <button class="small play" aria-pressed={playing} aria-label={playing ? `Stop ${e.name}` : `Hear ${e.name}`} onClick={play}>{playing ? "■ Stop" : "▶ Hear it"}</button>}
         {spot && <label class="mute">on <select value={spotText(spot)} disabled={app.busy} aria-label={`Where ${e.name} goes`} onChange={(ev) => app.put(e.id, spotOf(ev.currentTarget.value))}>
           <optgroup label="PROGRAM MEMORY buttons">{app.buttons.map((b, i) => <option key={i} value={`b${i}`}>button {i + 1} ({named(b.program)})</option>)}</optgroup>
           <optgroup label="In place of a program">{Array.from({ length: PROGRAMS }, (_, n) => <option key={n} value={`p${n}`}>{named(n)}</option>)}</optgroup>
@@ -35,13 +35,13 @@ function Connect({ app }: { app: Model }) {
     <div class="card" id="fx-unit"><h2>Your KP3+</h2>
       {app.demo ? <p class="mute">The demo unit stands in for it.</p> : !app.canMidi ? <p><b>This browser has no MIDI</b>, so it can't send effects to the unit. Chrome and Edge can. The file for the SD card can be made here.</p>
         : app.ports ? <fieldset disabled={app.busy}><PortPicker ports={app.ports} /></fieldset> : <p>Connect it by its USB lead, or MIDI leads both ways. The page then sees what your buttons hold, and can send the effects straight away.</p>}
-      {!app.demo && !app.ports && app.canMidi && <button class="btn" id="fx-midi" onClick={() => void app.connectMidi()}>Connect MIDI…</button>}
-      {open && <button class="btn" id="fx-ask" disabled={app.busy} onClick={() => void app.look()}>{app.check.is === "asking" || app.reading ? "Asking…" : "Ask the unit"}</button>}
+      {!app.demo && !app.ports && app.canMidi && <button id="fx-midi" onClick={() => void app.connectMidi()}>Connect MIDI…</button>}
+      {open && <button id="fx-ask" disabled={app.busy} onClick={() => void app.look()}>{app.check.is === "asking" || app.reading ? "Asking…" : "Ask the unit"}</button>}
       <div role="status" id="fx-says">
         {c.is === "ours" && app.read && <p class="good">✓ The buttons are read from your unit: {app.read.map((b) => b.program).join(", ")}.</p>}
         {app.asked && !app.read && <p class="bad">It didn't say what its buttons hold. The list has the ones it left the factory with.</p>}
         {app.has && <p id="fx-has">{app.has.length ? `When last asked, it had new effects in place of ${[...app.has].sort((a, b) => a - b).map(named).join(", ")}.` : "When last asked, it had no new effects: every program is KORG's."}</p>}
-        {(c.is === "earlier" || c.is === "original") && <p class="bad">{c.is === "original" ? "It has KORG's own firmware" : `It has our earlier add-on, ${c.name}`}: new effects need M3. <button class="btn small" id="fx-install" onClick={() => app.begin("install")}>Put it on</button></p>}
+        {(c.is === "earlier" || c.is === "original") && <p class="bad">{c.is === "original" ? "It has KORG's own firmware" : `It has our earlier add-on, ${c.name}`}: new effects need M3. <button class="small" id="fx-install" onClick={() => app.begin("install")}>Put it on</button></p>}
         {c.is === "other" && <p class="bad">It has an add-on this page doesn't know. Load the page again.</p>}
         {c.is === "silent" && <p class="bad">Nothing answers. Is it on, and is its MIDI filter SYS.E set to EnA? (SHIFT and PROGRAM MEMORY 4)</p>}
       </div>
@@ -85,10 +85,10 @@ export function EffectsView({ app }: { app: Model }) {
         <p class="mute" id="fx-list">{list.join(", ")}</p>
         {app.clash && <p class="bad" id="fx-clash">{app.clash}</p>}
         {!app.read && <p class="mute" id="fx-guess">The buttons are taken to hold what they left the factory with. Changed yours? Ask the unit first, above.</p>}
-        <div class="row"><button class="btn main" id="fx-save" disabled={shut} onClick={save}>Save {CARD_FILE} for the SD card</button>
-          <button class="btn" id="fx-give" disabled={shut || !app.reachable} onClick={() => void app.give()}>{g.is === "running" ? "Sending…" : "Try them now"}</button>
-          <button class="btn" id="fx-back" disabled={app.busy || !app.reachable} onClick={() => void app.takeBack()}>Back to KORG's effects</button>
-          {d && <button class="btn" id="fx-card" disabled={shut} onClick={() => ((d.card = app.card()), void d.switchTo("normal").then(() => app.look()))}>Demo: put the card in and switch on</button>}</div>
+        <div class="row"><button class="main" id="fx-save" disabled={shut} onClick={save}>Save {CARD_FILE} for the SD card</button>
+          <button id="fx-give" disabled={shut || !app.reachable} onClick={() => void app.give()}>{g.is === "running" ? "Sending…" : "Try them now"}</button>
+          <button id="fx-back" disabled={app.busy || !app.reachable} onClick={() => void app.takeBack()}>Back to KORG's effects</button>
+          {d && <button id="fx-card" disabled={shut} onClick={() => ((d.card = app.card()), void d.switchTo("normal").then(() => app.look()))}>Demo: put the card in and switch on</button>}</div>
         {g.is === "running" && <progress max={g.of} value={g.done} aria-label="Pieces confirmed" />}
         <div role="status" id="fx-state">
           {g.is === "done" && <p class="good">✓ The unit has them, until you switch it off. {g.button ? "Press a PROGRAM MEMORY button" : "Turn to one of their programs"} and touch the pad.</p>}

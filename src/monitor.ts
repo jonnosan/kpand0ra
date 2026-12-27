@@ -2,7 +2,7 @@
  *  add-on's other commands, which change any memory and run code, can't be made here. */
 import { same } from "./bytes.js";
 import { COMMIT, FORGET, message, orders, PLACES, STORE, type Button, type Order, type Placed } from "./effects.js";
-import { Inbox, type Port } from "../kit/src/core/port.js";
+import { Inbox, type Port } from "jtx-panel-kit/core/port";
 
 export const SERVICE = [0xf0, 0x42, 0x21, 0x72, 0x7f, 0x4c] as const;
 export const IDENTITY = Uint8Array.of(0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7);

@@ -22,12 +22,13 @@ const licences = (): Plugin => ({
   apply: "build",
   generateBundle() {
     const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
-    const source = `${read("./THIRD-PARTY.md").trimEnd()}\n\n## jtx-panel-kit's licence, and this page's\n\n${read("./kit/LICENSE").replace(/^(?=.)/gm, "    ")}`;
+    const source = `${read("./THIRD-PARTY.md").trimEnd()}\n\n## jtx-panel-kit's licence, and this page's\n\n${read("./node_modules/jtx-panel-kit/LICENSE").replace(/^(?=.)/gm, "    ")}`;
     this.emitFile({ type: "asset", fileName: "THIRD-PARTY.txt", source });
   },
 });
 
 export default defineConfig({
+  resolve: { dedupe: ["preact"] },
   base: "./",
   define: { __VERSION__: JSON.stringify(version) },
   plugins: [csp(), licences()],

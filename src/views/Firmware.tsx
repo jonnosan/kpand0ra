@@ -1,7 +1,9 @@
 /** Putting a firmware on, step by step. The order and the locks are in model.ts, the sending in flasher.ts. */
 import { useState } from "preact/hooks";
-import { PortPicker } from "../../kit/src/view/PortPicker.js";
-import { FIRST_WRITTEN } from "../loader.js";
+import { PortPicker } from "jtx-panel-kit/view/PortPicker";
+import { Sending } from "jtx-panel-kit/app/Sending";
+import { Steps } from "jtx-panel-kit/app/Steps";
+import { BLOCKS, FIRST_WRITTEN } from "../loader.js";
 import { RESTART } from "../flasher.js";
 import type { Trouble } from "../demo.js";
 import type { Model, Step, Way } from "../model.js";
@@ -29,7 +31,7 @@ function DemoBox({ app }: { app: Model }) {
   return (
     <div class="card demo" id="demo-box">
       <h2>The demo unit <span class="mute">stands in for your KP3+. Its files are made up.</span></h2>
-      <div class="row"><Lamp text={d.display} />{power("off", "p-off", "Off")}{power("normal", "p-on", "On")}{power("update", "p-ipl", "On, holding SAMPLING + C + D")}<button class="btn small" id="p-pull" disabled={app.busy} onClick={() => void d.switchTo("off")}>Pull out the adapter</button></div>
+      <div class="row"><Lamp text={d.display} />{power("off", "p-off", "Off")}{power("normal", "p-on", "On")}{power("update", "p-ipl", "On, holding SAMPLING + C + D")}<button class="small" id="p-pull" disabled={app.busy} onClick={() => void d.switchTo("off")}>Pull out the adapter</button></div>
       {d.ignored && <p class="bad" id="p-deaf" role="status">Nothing happens. In update mode the Power button stops working once the page has spoken to the unit: pull out the adapter.</p>}
       <label class="row">What happens next: it <select id="trouble" value={d.trouble} disabled={app.busy} onChange={(e) => ((d.trouble = e.currentTarget.value as Trouble), app.tell())}>{next.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
     </div>
@@ -84,7 +86,7 @@ function File({ app }: { app: Model }) {
       <div class="row">
         <Out href={KORG_PAGE}>KORG's download page</Out>
         {app.demo
-          ? <><button class="btn main" id="demo-file" disabled={app.busy} onClick={() => void app.pick(null)}>Choose the demo's file</button><button class="btn" id="demo-bad" disabled={app.busy} onClick={() => void app.pick(new Uint8Array(262_400).fill(1))}>Choose a damaged one</button></>
+          ? <><button class="main" id="demo-file" disabled={app.busy} onClick={() => void app.pick(null)}>Choose the demo's file</button><button id="demo-bad" disabled={app.busy} onClick={() => void app.pick(new Uint8Array(262_400).fill(1))}>Choose a damaged one</button></>
           : <label class={`btn ${f.is === "ready" ? "" : "main"}`}>Choose KP3PlusUpdater_0104.zip…<input type="file" id="pick" class="hide" accept=".zip,.vsb,.VSB" onChange={(e) => void take(e.currentTarget)} /></label>}
       </div>
       <div role="status" id="file-state">
@@ -93,7 +95,7 @@ function File({ app }: { app: Model }) {
         {f.is === "ready" && <><p class="good">✓ KORG's 1.04{app.demo ? " (made up, for the demo)" : ""}, unchanged</p>
           {app.puts === "ours" ? <p class="good">✓ Our add-on is in it: less than 3 KB. The first 8 KB, which holds the update mode, is the same as KORG's.</p> : <p>It will be sent exactly as it is.</p>}</>}
       </div>
-      <p class="mute">The page opens the file on your computer. Nothing is uploaded.{!app.demo && " This browser keeps it for your next visit."} {!app.demo && f.is === "ready" && <button class="btn small" id="forget" disabled={app.busy} onClick={() => app.forgetFile()}>Forget it</button>}</p>
+      <p class="mute">The page opens the file on your computer. Nothing is uploaded.{!app.demo && " This browser keeps it for your next visit."} {!app.demo && f.is === "ready" && <button class="small" id="forget" disabled={app.busy} onClick={() => app.forgetFile()}>Forget it</button>}</p>
     </>
   );
 }
@@ -117,7 +119,7 @@ function Mode({ app }: { app: Model }) {
       </details>
       {!windows && <p class="mute">On a Mac no driver should be needed.</p>}
       <h3>3. Find it</h3>
-      <div class="row"><button class="btn main" id="find" disabled={app.busy || (!app.demo && !app.canUsb)} onClick={() => void app.find()}>{u.is === "looking" ? "Looking…" : "Find my KP3+…"}</button>
+      <div class="row"><button class="main" id="find" disabled={app.busy || (!app.demo && !app.canUsb)} onClick={() => void app.find()}>{u.is === "looking" ? "Looking…" : "Find my KP3+…"}</button>
         <span class="mute">Your browser lists it as KP3+ Version up mode.</span>
         <span role="status" id="found" class={u.is === "ready" ? "good" : u.is === "bad" ? "bad" : ""}>{u.is === "ready" ? `✓ A KP3+ in update mode, firmware ${u.version}` : u.is === "bad" ? u.why : ""}</span></div>
       {u.is === "bad" && u.older && <Older app={app} />}
@@ -133,7 +135,7 @@ function Trial({ app }: { app: Model }) {
       <p class="warn">First a test that changes nothing. The page sends one block with a wrong checksum, and the unit has to refuse it. Only then does it send the real thing.</p>
       {t.is !== "passed" && <Mode app={app} />}
       <h3>{t.is === "passed" ? "The test block" : "4. Send the test block"} <Untested part="raise" /></h3>
-      {t.is !== "passed" && <button class="btn main" id="try" disabled={app.busy || app.usb.is !== "ready"} onClick={() => void app.tryIt()}>{t.is === "running" ? "Sending…" : "Send the test block"}</button>}
+      {t.is !== "passed" && <button class="main" id="try" disabled={app.busy || app.usb.is !== "ready"} onClick={() => void app.tryIt()}>{t.is === "running" ? "Sending…" : "Send the test block"}</button>}
       <div role="status" id="trial-state">
         {t.is === "passed" && <><p class="good">✓ The unit refused the damaged block, as it should. Its display should show <b>Err</b> and <b>6</b>.</p><p>{RESTART} Then press Next.</p></>}
         {t.is === "no" && <p class="bad">{t.why}</p>}
@@ -142,7 +144,7 @@ function Trial({ app }: { app: Model }) {
   );
 }
 function Send({ app }: { app: Model }) {
-  const s = app.send, done = s.is === "running" || s.is === "failed" ? s.confirmed : s.is === "done" ? 256 : 0;
+  const s = app.send;
   const what = app.puts === "ours" ? "KORG's 1.04 with kpand0ra" : "KORG's own 1.04";
   return (
     <>
@@ -150,26 +152,18 @@ function Send({ app }: { app: Model }) {
       {s.is === "none" && <p>Ready to send <b id="what">{what}</b> to the unit, which says it has {app.usb.is === "ready" ? app.usb.version : "1.04"}.</p>}
       {app.way === "raise" && s.is !== "failed" && s.is !== "done" && <p class="warn"><b>The unit's power must not fail, above all at the end.</b> Use a wall socket nobody will knock, and keep the computer on its charger. When the count is nearly at the end, the unit rewrites its update mode. Its display may then show 4000, stand still or go partly dark. <b>That is the moment not to touch it:</b> wait for End.</p>}
       {s.is !== "failed" && <p class="warn">Don't unplug anything, close this tab or let the computer sleep until the display shows <b>End</b>. Keep this tab in front: it is slower behind others.</p>}
-      <div class="row">
-        {(s.is === "none" || s.is === "running") && <button class="btn main" id="send" disabled={app.busy || app.usb.is !== "ready"} onClick={() => void app.sendIt()}>{s.is === "running" ? "Sending…" : `Send ${what}`}</button>}
-        {s.is === "running" && !app.stopping && <button class="btn" id="stop" onClick={() => app.stop(null)}>Stop…</button>}
-      </div>
-      {s.is === "running" && app.stopping && <div class="warn" id="sure"><p>{s.confirmed < FIRST_WRITTEN && app.unhurt ? "This attempt has changed nothing yet." : "If you stop now, the unit won't start until a firmware is sent whole."}</p>
-        <div class="row"><button class="btn main" id="keep" onClick={() => app.stop(false)}>Keep going</button><button class="btn" id="stop-sure" onClick={() => app.stop(true)}>Stop it</button></div></div>}
-      <progress max={256} value={done} aria-label="Blocks confirmed" />
-      <div role="status" id="send-state">
-        {s.is === "none" && <p class="mute">256 blocks. The unit confirms each one before the next is sent. It took about a minute on our unit. The display counts up from 0200 to 3FC0, then shows End.</p>}
-        {s.is === "running" && <p>Block {s.confirmed} of 256 confirmed</p>}
-        {s.is === "done" && <p class="good">✓ All 256 blocks confirmed. The display should show <b>End</b>.</p>}
-        {app.held && s.is === "failed" && <div class="warn" id="keep-on"><p class="bad">{s.why}</p>
-          <p><b>Leave the unit's power on. Don't pull its adapter.</b> It may be rewriting its update mode, and its display may stand still or go partly dark meanwhile. Wait <b>five minutes</b>, then say what it shows:</p>
-          <div class="row"><button class="btn main" id="held-end" onClick={() => app.release(true)}>It shows End</button><button class="btn" id="held-else" onClick={() => app.release(false)}>Five minutes have passed, and it shows something else</button></div></div>}
-        {s.is === "failed" && s.ended && <div id="ended"><p class="bad">{s.why}</p><p>First copy the log (tab Log). If the display shows <b>3F80</b>, the last block never arrived, and its update mode should be untouched. With <b>Err</b> or anything else we can't tell.</p>
-          <p>Now pull the power adapter out, wait a few seconds, plug it in and enter update mode again. If it shows IPL, start again below. If it doesn't, the unit needs service.</p><button class="btn main" id="raise-again" onClick={() => app.begin("raise")}>Start again</button></div>}
-        {s.is === "failed" && !s.keepOn && !s.ended && <><p class="bad">{s.why} {s.confirmed > 0 && `${s.confirmed} of 256 blocks were confirmed.`}</p>
-          <p>{app.unhurt ? "This attempt changed nothing in the unit. " : "The unit won't start normally now, but its update mode is untouched. "}Nothing is being sent any more, so it is safe to pull the adapter. {!s.why.includes(RESTART) && `${RESTART} `}Then send from the start.</p>
-          <button class="btn main" id="again" onClick={() => app.at("mode")}>Back to update mode</button></>}
-      </div>
+      <Sending job={app.job} of={BLOCKS} ready={!app.busy && app.usb.is === "ready"} label={`Send ${what}`} send={() => void app.sendIt()}
+        stopMeans={(n) => (n < FIRST_WRITTEN && app.unhurt ? "This attempt has changed nothing yet." : "If you stop now, the unit won't start until a firmware is sent whole.")}
+        none="256 blocks. The unit confirms each one before the next is sent. It took about a minute on our unit. The display counts up from 0200 to 3FC0, then shows End."
+        running={(n) => `Block ${n} of 256 confirmed`} done={<>All 256 blocks confirmed. The display should show <b>End</b>.</>}
+        held={{ well: "It shows End", else: "Five minutes have passed, and it shows something else",
+          why: <p><b>Leave the unit's power on. Don't pull its adapter.</b> It may be rewriting its update mode, and its display may stand still or go partly dark meanwhile. Wait <b>five minutes</b>, then say what it shows:</p> }}
+        failed={(f) => f.ended
+          ? <div id="ended"><p class="bad">{f.why}</p><p>First copy the log (tab Log). If the display shows <b>3F80</b>, the last block never arrived, and its update mode should be untouched. With <b>Err</b> or anything else we can't tell.</p>
+              <p>Now pull the power adapter out, wait a few seconds, plug it in and enter update mode again. If it shows IPL, start again below. If it doesn't, the unit needs service.</p><button class="main" id="raise-again" onClick={() => app.begin("raise")}>Start again</button></div>
+          : <><p class="bad">{f.why} {f.confirmed > 0 && `${f.confirmed} of 256 blocks were confirmed.`}</p>
+              <p>{app.unhurt ? "This attempt changed nothing in the unit. " : "The unit won't start normally now, but its update mode is untouched. "}Nothing is being sent any more, so it is safe to pull the adapter. {!f.why.includes(RESTART) && `${RESTART} `}Then send from the start.</p>
+              <button class="main" id="again" onClick={() => app.at("mode")}>Back to update mode</button></>} />
     </>
   );
 }
@@ -181,11 +175,11 @@ function Check({ app }: { app: Model }) {
       <ol><li>Switch the KP3+ off and on, with no buttons held. It should start as usual: that is the first check.</li>
         <li>With kpand0ra on, it <b>still shows 1.04</b>, so the display can't tell you: this page asks the unit.</li>
         <li>Leave its MIDI filter for System Exclusive on ENA. Ask over its USB lead, or over MIDI leads in both directions.</li></ol>
-      {!app.demo && (app.ports ? <><PortPicker ports={app.ports} /><p class="mute">Your KP3+ isn't in the lists? Give it a few seconds after it has started, then <button class="btn small" id="again-midi" disabled={app.busy} onClick={() => void app.connectMidi()}>Look again</button></p></> : app.canMidi ? <button class="btn main" id="midi" onClick={() => void app.connectMidi()}>Connect MIDI…</button> : <p class="bad">This browser has no MIDI. Use Chrome or Edge.</p>)}
+      {!app.demo && (app.ports ? <><PortPicker ports={app.ports} /><p class="mute">Your KP3+ isn't in the lists? Give it a few seconds after it has started, then <button class="small" id="again-midi" disabled={app.busy} onClick={() => void app.connectMidi()}>Look again</button></p></> : app.canMidi ? <button class="main" id="midi" onClick={() => void app.connectMidi()}>Connect MIDI…</button> : <p class="bad">This browser has no MIDI. Use Chrome or Edge.</p>)}
       <div class="row"><button class={`btn ${open ? "main" : ""}`} id="ask" disabled={!open || app.busy} onClick={() => void app.ask()}>{c.is === "asking" ? "Asking…" : "Ask the unit"}</button></div>
       <div role="status" id="answer">
         {c.is === "ours" && <p class={want === "ours" ? "good" : "bad"}>{want === "ours" ? "✓ kpand0ra M3 answers." : "kpand0ra M3 answers, so KORG's own firmware isn't on it."}</p>}
-        {c.is === "ours" && want === "ours" && <p>Now for the new sounds: <button class="btn main" id="to-effects" onClick={() => (app.go("Effects"), void app.look())}>New effects</button></p>}
+        {c.is === "ours" && want === "ours" && <p>Now for the new sounds: <button class="main" id="to-effects" onClick={() => (app.go("Effects"), void app.look())}>New effects</button></p>}
         {c.is === "earlier" && <p class="bad">{want === "ours" ? `kpand0ra ${c.name} answers: an earlier add-on. M3 isn't on it${app.send.is === "done" ? ", so the update didn't go in" : ""}.` : `kpand0ra ${c.name} answers, so KORG's own firmware isn't on it.`}</p>}
         {c.is === "other" && <p class="bad">An add-on answers that this page doesn't know, so neither M3 nor KORG's own firmware is on it. Is this page out of date? Load it again.</p>}
         {c.is === "original" && <p class={want === "stock" ? "good" : "bad"}>{want === "stock" ? "✓ It answers, without kpand0ra: KORG's own firmware." : "It answers, but kpand0ra isn't on it."}</p>}
@@ -193,35 +187,31 @@ function Check({ app }: { app: Model }) {
       </div>
       {c.is === "ours" && (app.file.is === "ready"
         ? <><p>Compare all 256 KB on the unit with the file. <Untested part="compare" /> It only reads. Up to a few minutes: leave the panel alone meanwhile.</p>
-            <div class="row"><button class="btn main" id="compare" disabled={!open || app.busy} onClick={() => void app.compare()}>Compare</button>{m.is === "running" && <button class="btn" onClick={() => app.stopCompare()}>Stop</button>}</div>
+            <div class="row"><button class="main" id="compare" disabled={!open || app.busy} onClick={() => void app.compare()}>Compare</button>{m.is === "running" && <button onClick={() => app.stopCompare()}>Stop</button>}</div>
             <div role="status" id="compared">{m.is === "running" && <progress max={262144} value={m.done} />}{m.is === "same" && <p class="good">✓ All 256 KB are the same as the file.</p>}{m.is === "bad" && <p class="bad">{m.why}</p>}</div></>
         : <p class="mute">To compare the whole firmware, choose KORG's file first (step “KORG's file”).</p>)}
-      {app.way === "raise" && <><h3>Then look at its version</h3><p>Switch it off. Hold <b>TAP/RANGE</b> and <b>SAMPLING</b>, and press Power on the back. It should show 1.04.</p><figure class="face"><TopView mark={{ tap: "", sampling: "" }} label="The top of the KP3+, with TAP/RANGE and SAMPLING, both on the right edge, marked" /><figcaption>Hold the two marked buttons</figcaption></figure><p>If it does: <button class="btn main" id="now-practice" onClick={() => app.begin("practice")}>Go on to the practice run</button></p></>}
-      {app.way === "practice" && c.is === "original" && <p>The way back works. When you like: <button class="btn main" id="now-install" onClick={() => app.begin("install")}>Put kpand0ra on</button></p>}
+      {app.way === "raise" && <><h3>Then look at its version</h3><p>Switch it off. Hold <b>TAP/RANGE</b> and <b>SAMPLING</b>, and press Power on the back. It should show 1.04.</p><figure class="face"><TopView mark={{ tap: "", sampling: "" }} label="The top of the KP3+, with TAP/RANGE and SAMPLING, both on the right edge, marked" /><figcaption>Hold the two marked buttons</figcaption></figure><p>If it does: <button class="main" id="now-practice" onClick={() => app.begin("practice")}>Go on to the practice run</button></p></>}
+      {app.way === "practice" && c.is === "original" && <p>The way back works. When you like: <button class="main" id="now-install" onClick={() => app.begin("install")}>Put kpand0ra on</button></p>}
     </>
   );
 }
 const STEPS = { choose: Choose, save: Save, version: Version, file: File, trial: Trial, mode: Mode, send: Send, check: Check };
 
+const NOTES: Partial<Record<Step, (app: Model) => string>> = {
+  choose: (app) => WAYS.find(([w]) => w === app.way)?.[1] ?? "", version: () => "1.04", file: () => "checked", trial: () => "refused, as it should",
+};
 export function FirmwareView({ app }: { app: Model }) {
-  const Now = STEPS[app.step], here = app.steps.indexOf(app.step), last = here === app.steps.length - 1;
+  const Now = STEPS[app.step];
   const jumped = (s: Step) => (s === "save" || s === "version" || s === "file") && !!app.lacks(s);
   return (
     <>
-      <div class="steps">
-        <ol>{app.steps.map((s, i) => <li key={s} class={i === here ? "on" : i < here && !jumped(s) ? "done" : ""} {...(i === here ? { "aria-current": "step" as const } : {})}><button disabled={i >= here || app.busy} onClick={() => app.at(s)}><b>{i < here && !jumped(s) ? "✓" : i + 1}</b>{NAMES[s]}</button></li>)}</ol>
-        <div class="card" id="step">
-          <DemoBox app={app} />
-          <Now app={app} />
-          <div class="row end">
-            <button class="btn" id="back" disabled={here === 0 || app.busy} onClick={() => app.at(app.steps[here - 1] ?? "choose")}>Back</button>
-            {!last && <button class="btn main" id="next" disabled={app.busy || !!app.missing} aria-describedby="missing" onClick={() => app.next()}>Next</button>}
-            <span class="mute" id="missing">{!last && app.missing ? `First: ${app.missing}` : ""}</span>
-            {app.step === "choose" && <button class="btn small" id="just-ask" disabled={app.busy} onClick={() => app.onlyAsk()}>Only ask which firmware is on it</button>}
-          </div>
-        </div>
-      </div>
-      {!app.held && <div class="card"><h2>If something goes wrong</h2><Troubles /></div>}
+      <h1>Firmware</h1>
+      <DemoBox app={app} />
+      <Steps steps={app.steps.map((s) => ({ id: s, name: NAMES[s], skipped: jumped(s), note: NOTES[s]?.(app) ?? "done" }))} at={app.step} busy={app.busy} missing={app.missing} go={(s) => app.at(s as Step)} next={() => app.next()}
+        extra={app.step === "choose" && <button class="small" id="just-ask" disabled={app.busy} onClick={() => app.onlyAsk()}>Only ask which firmware is on it</button>}>
+        <Now app={app} />
+      </Steps>
+      {!app.held && <section><h2>If something goes wrong</h2><Troubles /></section>}
     </>
   );
 }

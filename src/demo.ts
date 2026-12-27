@@ -1,6 +1,6 @@
 /** The demo KP3+: its update mode answers as the unit's own code does (tests/demo-loader.test.ts holds it to what that code answered in an
  *  emulator), and in normal use it answers who it is and, with our add-on on it, our questions. Its firmware is made up: nothing of KORG's. */
-import type { Port } from "../kit/src/core/port.js";
+import type { Port } from "jtx-panel-kit/core/port";
 import { same, sha256, toHex } from "./bytes.js";
 import { HEADER, OURS, type Recipe } from "./firmware.js";
 import { BLOCK, BLOCKS, HEAD, IMAGE } from "./loader.js";

@@ -1,11 +1,13 @@
 /** What the page knows and does. Views only draw it. */
-import { Log } from "../kit/src/core/log.js";
-import { MidiPorts, midiSupport, requestMidi, type MidiAccessLike } from "../kit/src/core/midi.js";
-import { tap, type Port } from "../kit/src/core/port.js";
+import { Log } from "jtx-panel-kit/core/log";
+import { MidiPorts, midiSupport, requestMidi, type MidiAccessLike } from "jtx-panel-kit/core/midi";
+import { tap, type Port } from "jtx-panel-kit/core/port";
 import { demoRecipe, demoStock, DemoUnit } from "./demo.js";
 import { describer } from "./describe.js";
 import { build, openFile, OURS, type Recipe } from "./firmware.js";
-import { flash, identify, trial, type Outcome } from "./flasher.js";
+import { SendJob, type SendState } from "jtx-panel-kit/install/job";
+import { flash, identify, trial } from "./flasher.js";
+import { BLOCKS, FIRST_WRITTEN } from "./loader.js";
 import { forget, keep, kept } from "./kept.js";
 import { cardFile, clash, EFFECTS, FACTORY, openEffects, programOf, type Button, type Effect, type Placed, type Spot } from "./effects.js";
 import { Unit, type Heard } from "./monitor.js";
@@ -18,7 +20,6 @@ export const stepsOf = (w: Way): readonly Step[] => (w === "recover" ? ["choose"
 
 export type FileState = { is: "none" } | { is: "checking" } | { is: "bad"; why: string } | { is: "ready"; stock: Uint8Array; ours: Uint8Array };
 export type UsbState = { is: "none" } | { is: "looking" } | { is: "bad"; why: string; older?: boolean } | { is: "ready"; version: string };
-export type SendState = { is: "none" } | { is: "running"; confirmed: number } | Outcome;
 export type TrialState = { is: "none" } | { is: "running" } | { is: "passed" } | { is: "no"; why: string };
 export type CheckState = { is: "none" } | { is: "asking" } | Heard;
 /** Effects on their way to the unit; "done" and "gone" say what it has now. */
@@ -39,7 +40,11 @@ export class Model {
   usb: UsbState = { is: "none" };
   /** from 1.02 only: the block that must be refused */
   tested: TrialState = { is: "none" };
-  send: SendState = { is: "none" };
+  /** the firmware on its way, what it left behind, and the browser kept from spoiling it (the kit's) */
+  readonly job = new SendJob({ name: "kpand0ra", blocks: BLOCKS, firstWritten: FIRST_WRITTEN, tell: () => this.tell() });
+  get send(): SendState {
+    return this.job.state;
+  }
   check: CheckState = { is: "none" };
   compared: CompareState = { is: "none" };
   /** every effect there is to choose: the page's own, then those from its owner's files */
@@ -56,9 +61,18 @@ export class Model {
   /** our add-on has answered, and the link hasn't gone since: effects may be sent */
   private met = false;
   /** an attempt broke off after the unit may have begun to erase, and none has ended well since: it won't start normally */
-  hurt = false;
-  /** the owner has asked to stop, and must say it again */
-  stopping = false;
+  get hurt() {
+    return this.job.hurt;
+  }
+  /** Its owner says that it starts as usual: what was remembered of a broken attempt is over. */
+  starts() {
+    if (this.busy) return;
+    this.job.runs();
+    this.tell();
+  }
+  get stopping() {
+    return this.job.stopping;
+  }
   demo: DemoUnit | null = null;
   ports: MidiPorts | null = null;
   said = "";
@@ -66,7 +80,6 @@ export class Model {
   readonly canUsb = !!usbOf();
   readonly canMidi = midiSupport().ok;
   private wire: Wire | null = null;
-  private stopper: AbortController | null = null;
   private reader: AbortController | null = null;
   private listeners = new Set<() => void>();
   /** @param usb the browser's, or a test's */
@@ -99,13 +112,10 @@ export class Model {
   /** The last block from 1.02 went wrong: the unit may be rewriting its update mode, so nothing here may lead to its power being cut,
    *  until its owner has said what its display shows. */
   get held() {
-    return this.send.is === "failed" && !!this.send.keepOn;
+    return this.job.held;
   }
   release(end: boolean) {
-    if (this.send.is !== "failed" || !this.held) return;
-    if (end) this.hurt = false;
-    this.send = end ? { is: "done" } : { ...this.send, keepOn: false, ended: true };
-    this.tell();
+    this.job.release(end);
   }
   get busy() {
     return this.held || this.send.is === "running" || this.usb.is === "looking" || this.tested.is === "running" || this.check.is === "asking" || this.compared.is === "running" || this.given.is === "running" || this.reading;
@@ -118,7 +128,7 @@ export class Model {
   }
   /** Whether the page may say that this attempt changed nothing. Not more: a reload forgets what an earlier one did. */
   get unhurt() {
-    return !this.hurt && this.way !== "recover" && !(this.send.is === "failed" && this.send.written);
+    return this.way !== "recover" && this.job.unhurt;
   }
   /** which firmware this way puts on */
   get puts(): "ours" | "stock" {
@@ -154,7 +164,7 @@ export class Model {
   private fresh() {
     void this.drop();
     this.tested = { is: "none" };
-    this.send = { is: "none" };
+    this.job.reset();
     this.check = { is: "none" };
     this.compared = { is: "none" };
     this.stranger();
@@ -202,7 +212,7 @@ export class Model {
     const recipe = await demoRecipe();
     if (this.busy) return; // something was begun meanwhile
     await this.drop();
-    this.hurt = false;
+    this.job.use(false);
     this.demo = new DemoUnit(recipe, this.tell);
     this.file = { is: "none" };
     this.saved = false;
@@ -216,7 +226,7 @@ export class Model {
   leaveDemo() {
     if (this.busy) return;
     this.demo = null;
-    this.hurt = false;
+    this.job.use(true);
     this.file = { is: "none" }; // the demo's file can never go to a real unit
     this.saved = false;
     this.shows = "";
@@ -259,7 +269,7 @@ export class Model {
     if (this.busy) return;
     await this.drop();
     this.usb = { is: "looking" };
-    this.send = { is: "none" };
+    this.job.reset();
     this.tell();
     try {
       const raw = this.demo ? this.demo.wire() : this.usbApi ? await openUsb(this.usbApi) : null;
@@ -301,42 +311,19 @@ export class Model {
     const wire = this.wire, image = this.image();
     if (this.way === "raise" && this.tested.is !== "passed") return;
     if (this.busy || !wire || !image || this.usb.is !== "ready") return;
-    this.stopper = new AbortController();
-    this.stopping = false;
-    this.send = { is: "running", confirmed: 0 };
     this.check = { is: "none" };
     this.compared = { is: "none" };
-    this.tell();
-    let lock: { release(): Promise<void> } | null = null;
-    const awake = async () => void (lock = (await (navigator as { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").catch(() => null)) ?? lock);
-    const again = () => void (document.visibilityState === "visible" && this.send.is === "running" && awake()); // the browser drops it when the tab is hidden
-    globalThis.document?.addEventListener("visibilitychange", again);
-    try {
-      await awake();
+    const raise = this.way === "raise";
+    await this.job.run(async (watch) => {
       const r = await this.recipe;
-      this.send = await flash(wire, image, {
-        allowed: [this.puts === "ours" ? r.result : r.stock], signal: this.stopper.signal, raise: this.way === "raise", ...(this.demo ? { pause: 0 } : {}),
-        progress: (confirmed) => ((this.send = { is: "running", confirmed }), this.tell()),
-      });
-    } catch (e) {
-      const confirmed = this.send.is === "running" ? this.send.confirmed : 0;
-      this.send = { is: "failed", confirmed, written: true, stopped: false, ...(this.way === "raise" && confirmed >= 255 ? { keepOn: true } : {}), why: `Something went wrong in the page: ${(e as Error).message}` };
-    }
-    if (this.send.is === "done") this.hurt = false;
-    else if (this.send.is === "failed" && this.send.written) this.hurt = true;
-    this.stopping = false;
-    this.stopper = null;
-    globalThis.document?.removeEventListener("visibilitychange", again);
-    await (lock as { release(): Promise<void> } | null)?.release().catch(() => undefined);
+      return flash(wire, image, { ...watch, allowed: [this.puts === "ours" ? r.result : r.stock], raise, ...(this.demo ? { pause: 0 } : {}) });
+    }, raise ? BLOCKS - 1 : undefined);
     await this.drop(); // also after a failure: only taking its power away brings the unit back to a known state
     this.tell();
   }
   /** Asked for once, then said again. */
   stop(sure: boolean | null) {
-    if (this.send.is !== "running") return;
-    if (sure) this.stopper?.abort();
-    this.stopping = sure !== false;
-    this.tell();
+    this.job.stop(sure);
   }
 
   private access: MidiAccessLike | null = null;
@@ -386,7 +373,7 @@ export class Model {
     const port = this.logged(p), unit = new Unit(port, this.demo ? 60 : 1_000);
     try {
       this.check = await unit.who();
-      if (this.check.is !== "silent") this.hurt = false; // it runs
+      if (this.check.is !== "silent") this.job.runs();
       this.met = this.check.is === "ours";
     } catch (e) {
       this.check = { is: "silent" };

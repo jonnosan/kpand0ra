@@ -1,6 +1,6 @@
 import type { Model } from "../model.js";
 import { TRIED } from "../tried.js";
-import { BugReport } from "../../kit/src/view/Links.js";
+import { BugReport } from "jtx-panel-kit/view/Links";
 import { Out, reportOf, SOURCES, Troubles } from "./bits.js";
 
 export function HelpView({ app }: { app: Model }) {

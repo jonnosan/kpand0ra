@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
-import type { Report } from "../../kit/src/core/report.js";
+import type { Report } from "jtx-panel-kit/core/report";
+import { Untested as Label } from "jtx-panel-kit/app/Untested";
 import type { Model } from "../model.js";
 import { TRIED, type Part } from "../tried.js";
 
@@ -8,7 +9,7 @@ export const Wordmark = () => <span class="wm" role="img" aria-label="kpand0ra">
 export const REPO = "jonnosan/kpand0ra";
 export const SOURCES = { firmware: `https://github.com/${REPO}/tree/main/firmware`, page: `https://github.com/${REPO}`, effects: `https://github.com/${REPO}/tree/main/effects` };
 export const reportOf = (app: Model): Report => ({ repo: REPO, page: `kpand0ra ${__VERSION__}`, firmware: app.firmware });
-export const Untested = ({ part }: { part: Part }) => (TRIED[part].unit ? null : <span class="untested">UNTESTED ON A UNIT</span>);
+export const Untested = ({ part }: { part: Part }) => <Label of={TRIED[part]}>UNTESTED ON A UNIT</Label>;
 export const Out = ({ href, children }: { href: string; children: ComponentChildren }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 
 export const TROUBLES: readonly [string, string][] = [

@@ -1,6 +1,6 @@
 /** The words in the log. Firmware blocks are one counting line and their contents are never kept. */
-import type { Meaning } from "../kit/src/core/log.js";
-import type { Direction } from "../kit/src/core/port.js";
+import type { Meaning } from "jtx-panel-kit/core/log";
+import type { Direction } from "jtx-panel-kit/core/port";
 import { same } from "./bytes.js";
 import { BLOCK, HEAD, parse, versionText } from "./loader.js";
 import { COMMIT, FORGET, NAMES, STORE } from "./effects.js";

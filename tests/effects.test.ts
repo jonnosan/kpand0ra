@@ -5,7 +5,7 @@ import { build } from "../src/firmware.js";
 import { cardFile, clash, EFFECTS, FACTORY, FORGET, message, NAMES, openEffects, orders, programOf, type Order, type Placed } from "../src/effects.js";
 import { Model } from "../src/model.js";
 import { askButton, crc16, pack7, parseButton, parseRefusal, SERVICE, TABLE, Unit, unpack7 } from "../src/monitor.js";
-import type { Port } from "../kit/src/core/port.js";
+import type { Port } from "jtx-panel-kit/core/port";
 import card from "./vectors/card.json";
 
 const eight: Placed[] = EFFECTS.slice(0, 8).map((effect, i) => ({ effect, program: FACTORY[i]?.program ?? 0 }));

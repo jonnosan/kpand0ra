@@ -1,8 +1,8 @@
-/** The frame of the page: the name, the unit, the tabs, and one view at a time. */
+/** The frame of the page: the kit's, with the KP3+'s words and views in it. */
 import type { ComponentType } from "preact";
 import { useEffect, useReducer } from "preact/hooks";
-import { LogView } from "../kit/src/view/LogView.js";
-import { Footer } from "../kit/src/view/Links.js";
+import { Notice, Shell } from "jtx-panel-kit/app/Shell";
+import { LogView } from "jtx-panel-kit/view/LogView";
 import type { Model, Tab } from "./model.js";
 import { reportOf, SOURCES, Wordmark } from "./views/bits.js";
 import { EffectsView } from "./views/Effects.js";
@@ -11,43 +11,30 @@ import { HelpView } from "./views/Help.js";
 import { StartView } from "./views/Start.js";
 
 const LogTab = ({ app }: { app: Model }) => (
-  <div class="card kit"><LogView log={app.log} about={() => `kpand0ra ${__VERSION__}, firmware: ${app.firmware}`} report={() => reportOf(app)} what="the unit" /></div>
+  <LogView log={app.log} about={() => `kpand0ra ${__VERSION__}, firmware: ${app.firmware}`} report={() => reportOf(app)} what="the unit" />
 );
-const VIEWS: readonly [Tab, ComponentType<{ app: Model }>][] = [["Start", StartView], ["Effects", EffectsView], ["Firmware", FirmwareView], ["Log", LogTab], ["Help", HelpView]];
+const TABS: readonly { id: Tab; name: string }[] = [{ id: "Start", name: "Start" }, { id: "Effects", name: "Effects" }, { id: "Firmware", name: "Firmware" }, { id: "Log", name: "Log" }, { id: "Help", name: "Help" }];
+const VIEWS: Record<Tab, ComponentType<{ app: Model }>> = { Start: StartView, Effects: EffectsView, Firmware: FirmwareView, Log: LogTab, Help: HelpView };
 
 export function Page({ app }: { app: Model }) {
   const [, again] = useReducer((n: number) => n + 1, 0);
   useEffect(() => app.subscribe(() => again(undefined)), [app]);
-  const running = app.send.is === "running" || app.held;
-  useEffect(() => {
-    if (!running || app.demo) return;
-    const stay = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener("beforeunload", stay);
-    return () => removeEventListener("beforeunload", stay);
-  }, [running, app]);
-  useEffect(() => scrollTo(0, 0), [app.tab, app.step]);
-  const View = VIEWS.find(([t]) => t === app.tab)?.[1] ?? StartView;
-  const step = (by: number) => {
-    const next = VIEWS[(VIEWS.findIndex(([t]) => t === app.tab) + by + VIEWS.length) % VIEWS.length]?.[0] ?? "Start";
-    app.go(next);
-    document.getElementById(`tab-${next}`)?.focus();
-  };
-  const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : app.check.is === "ours" ? "KP3+ with kpand0ra M3" : app.check.is === "earlier" ? `KP3+ with kpand0ra ${app.check.name}` : app.check.is === "other" ? "KP3+ with an add-on this page doesn't know" : app.check.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
-  const known = app.usb.is === "ready" || ["ours", "earlier", "other", "original"].includes(app.check.is);
+  useEffect(() => scrollTo(0, 0), [app.tab]);
+  const View = VIEWS[app.tab], c = app.check, d = app.demo;
+  const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : c.is === "ours" ? "KP3+ with kpand0ra M3" : c.is === "earlier" ? `KP3+ with kpand0ra ${c.name}` : c.is === "other" ? "KP3+ with an add-on this page doesn't know" : c.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
+  const known = app.usb.is === "ready" || ["ours", "earlier", "other", "original"].includes(c.is);
   return (
-    <>
-      <header>
-        <Wordmark />
-        <span class="status" role="status"><span class={`dot ${known ? "on" : ""}`} />{app.demo ? `Demo unit · ${known ? real.replace("KP3+ ", "") : app.demo.power === "off" ? "off" : app.demo.power === "update" ? "in update mode" : "on"}` : real}</span>
-        {app.demo && <button class="btn small" id="leave-demo" disabled={app.busy} onClick={() => app.leaveDemo()}>Leave the demo</button>}
-      </header>
-      <nav role="tablist" aria-label="Parts of the page" onKeyDown={(e) => (e.key === "ArrowRight" ? step(1) : e.key === "ArrowLeft" && step(-1))}>
-        {VIEWS.map(([t]) => <button key={t} role="tab" id={`tab-${t}`} aria-selected={t === app.tab} aria-controls="view" tabIndex={t === app.tab ? 0 : -1} onClick={() => app.go(t)}>{t}</button>)}
-      </nav>
-      {app.said && <p class="notice" role="alert">{app.said}</p>}
-      {running && app.tab !== "Firmware" && <p class="notice" role="status">The firmware is being sent. Leave this tab open.</p>}
-      <main><div id="view" role="tabpanel" aria-labelledby={`tab-${app.tab}`}><View app={app} /></div></main>
-      <Footer about={() => reportOf(app)} sources={SOURCES} />
-    </>
+    <Shell name={<Wordmark />} lamp={known ? "on" : "off"}
+      status={d ? `Demo unit · ${known ? real.replace("KP3+ ", "") : d.power === "off" ? "off" : d.power === "update" ? "in update mode" : "on"}` : real}
+      actions={d && <button id="leave-demo" disabled={app.busy} onClick={() => app.leaveDemo()}>Leave the demo</button>}
+      tabs={TABS} tab={app.tab} go={(t) => app.go(t as Tab)}
+      notices={<>
+        {app.said && <Notice alert>{app.said}</Notice>}
+        {(app.send.is === "running" || app.held) && app.tab !== "Firmware" && <Notice id="sending">{app.held ? "Leave the unit's power on, and go back to the tab Firmware." : "The firmware is being sent. Leave this tab open."}</Notice>}
+        {!d && app.hurt && !app.held && app.send.is !== "running" && app.tab !== "Firmware" && <Notice alert id="hurt">Sending a firmware broke off on this computer, and none has gone in whole since: that KP3+ won't start normally. <button class="small" id="mend" onClick={() => app.begin("recover")}>Bring it back</button> <button class="small" id="mended" onClick={() => app.starts()}>It starts normally</button></Notice>}
+      </>}
+      about={() => reportOf(app)} sources={SOURCES} small={<>kpand0ra {__VERSION__}. Not made or endorsed by KORG.</>}>
+      <View app={app} />
+    </Shell>
   );
 }

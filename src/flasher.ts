@@ -1,7 +1,7 @@
 /** Sending a firmware to a KP3+ in update mode. One rule: a wrong or missing answer ends it. Nothing is sent twice and nothing is skipped;
  *  the way on is always to take the unit's power away, enter update mode again and start from the first block. Its Power button won't do:
  *  from the first question on, update mode ignores it until the update has ended (the unit's code, 0xDBE). The caller closes the wire. */
-import { sha256 } from "./bytes.js";
+import { type BlockPlan, type Outcome as Sent, sendBlocks } from "jtx-panel-kit/install/send";
 import { areYouThere, blockEnd, blockHeader, BLOCK, BLOCKS, FIRST_WRITTEN, IMAGE, KNOWN, OLDER, parse, start, versionText, whichVersion, wrongEnd, type Answer } from "./loader.js";
 import { WireError, type Wire } from "./wire.js";
 
@@ -43,8 +43,8 @@ export async function identify(w: Wire, raise = false): Promise<Found> {
   }
 }
 
-/** `written`: whether the unit may have begun to erase in THIS attempt. An earlier one is the model's to remember (`Model.hurt`). */
-export type Outcome = { is: "done" } | { is: "failed"; confirmed: number; written: boolean; stopped: boolean; /** the unit may be rewriting its update mode, or have failed to: its power must stay on */ keepOn?: boolean; /** its owner has said that this did not end well */ ended?: boolean; why: string };
+/** The kit's, and `ended`: its owner has said that this did not end well. */
+export type Outcome = Extract<Sent, { is: "done" }> | (Extract<Sent, { is: "failed" }> & { ended?: boolean });
 /** One block with a wrong sum, which the unit must refuse. It shows that this unit takes our messages and checks what arrives, and changes
  *  nothing: the block is refused before it is used. The unit then wants its power taken away. */
 export async function trial(w: Wire, image: Uint8Array): Promise<{ is: "passed" } | { is: "no"; why: string }> {
@@ -70,48 +70,34 @@ export async function trial(w: Wire, image: Uint8Array): Promise<{ is: "passed" 
 export interface FlashOptions {
   /** SHA-256 of the images that may be sent. */
   allowed: readonly string[];
-  progress?(confirmed: number): void;
+  progress?(confirmed: number, of: number): void;
   signal?: AbortSignal;
   /** ms after every answer; the demo and the tests need none */
   pause?: number;
   /** from 1.02: at the end the unit also rewrites its update mode */
   raise?: boolean;
 }
-export async function flash(w: Wire, given: Uint8Array, { allowed, progress, signal, pause = PAUSE_MS, raise = false }: FlashOptions): Promise<Outcome> {
-  const image = new Uint8Array(given); // a copy: what is checked is what is sent
-  let sent = 0, confirmed = 0;
-  const failed = (why: string, stopped = false): Outcome => ({ is: "failed", confirmed, written: sent > FIRST_WRITTEN, stopped, why, ...(raise && sent === BLOCKS ? { keepOn: true } : {}) });
-  if (image.length !== IMAGE || !allowed.includes(await sha256(image))) return failed("The page's file isn't one it knows. Nothing was sent.");
-  const found = await identify(w, raise); // again, now: the unit may have been changed since it was found
-  if (found.is === "no") return failed(found.why);
-  const refusal = (a: Uint8Array | null): string | null => {
-    if (!a) return "The unit stopped answering.";
+/** The KP3+'s way of taking a firmware, for the kit's sender. */
+export const plan = ({ allowed, pause = PAUSE_MS, raise = false }: Pick<FlashOptions, "allowed" | "pause" | "raise">): BlockPlan => ({
+  allowed, start: start(), startMs: ASK_MS, blocks: BLOCKS, pauseMs: pause, firstWritten: FIRST_WRITTEN,
+  // asked again, now: the unit may have been changed since it was found
+  ready: async (w) => {
+    const found = await identify(w, raise);
+    return found.is === "no" ? found.why : null;
+  },
+  block: (image, n) => {
+    const data = image.subarray(n * BLOCK, (n + 1) * BLOCK);
+    return [blockHeader(n), data, blockEnd(data)];
+  },
+  blockMs: (n) => (raise && n === BLOCKS - 1 ? LAST_MS : BLOCK_MS),
+  refusal: (a) => {
     const p = parse(a);
     return p.is === "ok" ? null : p.is === "error" ? `The unit refused: ${p.why}.` : "The unit answered something unexpected.";
-  };
-  const rest = () => (pause ? new Promise((ok) => setTimeout(ok, pause)) : null);
-  try {
-    if (signal?.aborted) return failed("Stopped before anything was sent.", true);
-    await w.send(start());
-    const no = refusal(await w.receive(ASK_MS));
-    if (no) return failed(no);
-    await rest();
-    for (let n = 0; n < BLOCKS; n++) {
-      if (signal?.aborted) return failed("Stopped.", true);
-      const data = image.subarray(n * BLOCK, (n + 1) * BLOCK);
-      sent = n + 1;
-      await w.send(blockHeader(n));
-      await w.send(data);
-      await w.send(blockEnd(data));
-      const why = refusal(await w.receive(raise && n === BLOCKS - 1 ? LAST_MS : BLOCK_MS));
-      if (why) return failed(why);
-      confirmed++; // not inside the call: with nobody watching it wouldn't be counted
-      progress?.(confirmed);
-      await rest();
-    }
-    return { is: "done" };
-  } catch (e) {
-    if (e instanceof WireError) return failed(e.message);
-    throw e;
-  }
+  },
+  silent: "The unit stopped answering.",
+  ...(raise ? { keepOnFrom: BLOCKS - 1 } : {}),
+});
+export async function flash(w: Wire, image: Uint8Array, { progress, signal, ...how }: FlashOptions): Promise<Outcome> {
+  if (image.length !== IMAGE) return { is: "failed", confirmed: 0, written: false, stopped: false, why: "The page's file isn't one it knows. Nothing was sent." };
+  return sendBlocks(w, image, plan(how), { signal, ...(progress ? { progress } : {}) });
 }

@@ -155,7 +155,7 @@ def journey(page, tag):
     check(page.evaluate('window.usbAsked') == 0, 'the demo never asked for a real device')
     page.click('#tab-Firmware')
     page.click('#p-pull')
-    page.click('.steps ol li:first-child button')
+    page.click('.steps > li:first-child .head')
     page.check('#way-raise')
     look(page, f'{tag}-raise-choose')
     page.click('#next')
@@ -262,6 +262,54 @@ def real(page):
     check(page.locator('#next').is_disabled() and page.evaluate("Object.keys(localStorage).filter((k) => k.includes('korg')).length") == 0, 'and gone when told to forget it')
 
 
+def broken(b, url):
+    """A real send cut off by closing the tab: the next visit knows it; while it runs, another tab sends nothing."""
+    ctx = b.new_context(viewport={'width': 1180, 'height': 768})
+    ctx.add_init_script(FAKE.replace("if (b.length === 2) say(5, 0)", "if (b.length === 2 && window.usbSent.filter((x) => x.length === 1024).length < 21) say(5, 0)"))
+
+    def to(page):
+        page.goto(url)
+        page.click('#stock')
+        page.check('#way-back')
+        page.click('#next')
+        page.check('#saved')
+        page.click('#next')
+        page.check('#shows-known')
+        page.click('#next')
+        if page.locator('#file-state .good').count() == 0:
+            page.set_input_files('#pick', ZIP)
+        page.wait_for_selector('#file-state .good')
+        page.click('#next')
+        page.click('#find')
+        page.wait_for_selector('#found.good')
+        page.click('#next')
+        page.click('#send')
+    one = ctx.new_page()
+    to(one)
+    until(one, "document.querySelector('#send-state').innerText.includes('Block 20 of')")
+    two = ctx.new_page()
+    to(two)
+    two.wait_for_selector('#again')
+    check('Another tab' in text(two, '#send-state') and two.evaluate("window.usbSent.filter((b) => b.length === 1024).length") == 0, 'a second tab sends nothing while the first does')
+    one.close(run_before_unload=False)
+    two.goto('about:blank')
+    two.goto(url)
+    two.wait_for_selector('#hurt')
+    check("won't start normally" in text(two, '#hurt'), 'the next visit says that an attempt was cut off')
+    look(two, 'site-hurt')
+    two.click('#mend')
+    check(two.locator('#way-recover').is_checked(), 'and leads to bringing it back')
+    two.click('#tab-Start')
+    two.click('#mended')
+    check(two.locator('#hurt').count() == 0 and two.evaluate("localStorage.getItem('kpand0ra:half-written')") is None, 'gone once its owner says that it starts')
+    two.click('#tab-Help')
+    two.click('#tab-Log')
+    two.go_back()
+    two.wait_for_selector('#tab-Help[aria-selected=true]')
+    check(True, 'Back goes to the tab before')
+    ctx.close()
+
+
 def main():
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT / 'dist'))
     handler.log_message = lambda *a: None
@@ -282,6 +330,8 @@ def main():
                 real(page)
             check(not wrong, f'{tag}: nothing wrong in the console {wrong[:3]}')
             page.close()
+        if ZIP:
+            broken(b, f'http://localhost:{srv.server_port}/')
         b.close()
     raise SystemExit(1 if bad else 0)
 
