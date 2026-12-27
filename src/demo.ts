@@ -2,7 +2,7 @@
  *  emulator), and in normal use it answers who it is and, with our add-on on it, our questions. Its firmware is made up: nothing of KORG's. */
 import type { Port } from "../kit/src/core/port.js";
 import { same, sha256, toHex } from "./bytes.js";
-import { HEADER, M1, type Recipe } from "./firmware.js";
+import { HEADER, OURS, type Recipe } from "./firmware.js";
 import { BLOCK, BLOCKS, HEAD, IMAGE } from "./loader.js";
 import { crc16, IDENTITY, NAME, pack7, SERVICE, unpack7 } from "./monitor.js";
 import { WireError, type Wire } from "./wire.js";
@@ -147,11 +147,11 @@ let demoMade: Promise<Recipe> | undefined;
 /** Our changes, for the made-up file. */
 export const demoRecipe = () => (demoMade ??= (async () => {
   const file = demoStock(), stock = file.slice(HEADER), ours = stock.slice();
-  const edits = await Promise.all(M1.edits.map(async (e) => {
+  const edits = await Promise.all(OURS.edits.map(async (e) => {
     ours.set(Uint8Array.from(e.now.match(/../g) ?? [], (h) => parseInt(h, 16)), e.at);
     return { ...e, was: { ...e.was, sha256: await sha256(stock.subarray(e.was.at, e.was.at + e.was.length)) } };
   }));
-  return { version: M1.version, file: await sha256(file), stock: await sha256(stock), result: await sha256(ours), edits };
+  return { version: OURS.version, file: await sha256(file), stock: await sha256(stock), result: await sha256(ours), edits };
 })());
 
 export type Trouble = "none" | "breaks" | "refuses" | "unfound" | "older" | "last";

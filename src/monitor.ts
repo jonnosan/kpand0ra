@@ -1,11 +1,12 @@
-/** What our add-on answers over MIDI, once the unit runs normally. The page can ask who is there and read memory; the add-on's other two
- *  commands, which change memory and run code, can't be made here. */
+/** What our add-on answers over MIDI, once the unit runs normally. The page can ask who is there and read memory; the add-on's other
+ *  commands, which change memory, run code and store effects, can't be made here. */
 import { same } from "./bytes.js";
 import { Inbox, type Port } from "../kit/src/core/port.js";
 
 export const SERVICE = [0xf0, 0x42, 0x21, 0x72, 0x7f, 0x4c] as const;
 export const IDENTITY = Uint8Array.of(0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7);
-export const NAME = "KP3+M1";
+/** What the add-on calls itself: this page's, and the first one, of 26 Dec 2026. */
+export const NAME = "KP3+M2", EARLIER = "KP3+M1";
 export const PEEK_MOST = 192;
 
 /** Seven bytes into eight: first one with their top bits, bit 0 for the first. */
@@ -56,7 +57,7 @@ export function parseReply(m: Uint8Array): Reply | null {
 /** Another KP3+ answer: "I am KORG's 1A 01". */
 export const isIdentity = (m: Uint8Array) => m.length >= 10 && m[0] === 0xf0 && m[1] === 0x7e && m[3] === 6 && m[4] === 2 && m[5] === 0x42 && m[6] === 0x1a && m[7] === 1;
 
-export type Heard = { is: "ours" } | { is: "original" } | { is: "silent" };
+export type Heard = { is: "ours" } | { is: "earlier" } | { is: "other" } | { is: "original" } | { is: "silent" };
 export class Unit {
   private readonly inbox: Inbox;
   private seq = Math.floor(Math.random() * 0x80);
@@ -86,9 +87,11 @@ export class Unit {
     const id = await this.retry(3, () => IDENTITY, (m) => (isIdentity(m) ? true : null));
     const ours = await this.retry(3, ping, (m, seq) => {
       const r = parseReply(m);
-      return r && r.op === 0 && r.seq === seq && String.fromCharCode(...r.data) === NAME ? true : null;
+      if (!r || r.op !== 0 || r.seq !== seq) return null;
+      const name = String.fromCharCode(...r.data);
+      return name === NAME ? "ours" as const : name === EARLIER ? "earlier" as const : "other" as const;
     });
-    return { is: ours ? "ours" : id ? "original" : "silent" };
+    return { is: ours ?? (id ? "original" : "silent") };
   }
   /** The whole firmware on the unit against `image`: null when they are the same, or what is wrong. */
   async compare(image: Uint8Array, progress: (done: number) => void, signal?: AbortSignal): Promise<string | null> {

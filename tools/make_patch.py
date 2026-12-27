@@ -1,4 +1,4 @@
-"""Writes src/patch-1.04-M1.json: how to make our firmware from KORG's own file. Opens no port, sends nothing.
+"""Writes src/patch-1.04-M2.json: how to make our firmware from KORG's own file. Opens no port, sends nothing.
 
     python3 -I tools/make_patch.py KP3Plus.VSB OURS.VSB [--check]
 
@@ -10,9 +10,9 @@ import json
 import pathlib
 import sys
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / 'src/patch-1.04-M1.json'
+OUT = pathlib.Path(__file__).resolve().parent.parent / 'src/patch-1.04-M2.json'
 HEADER = 0x100
-SITES = [(0x12334, 8, 'our messages are taken here'), (0x3EAB0, None, 'our code, in flash that KORG left empty'), (0x3FFFE, 2, 'keeps the sum of the file right')]
+SITES = [(0x23FE, 4, 'the pad and the tempo for our effect'), (0x7426, 10, 'which effects a program has'), (0xCDDC, 4, 'the tail when the pad is let go'), (0x12334, 8, 'our messages are taken here'), (0x1ADB8, 4, 'loads our effect in place of its own'), (0x3EAB0, None, 'our code, in flash that KORG left empty'), (0x3FFFE, 2, 'keeps the sum of the file right')]
 
 
 def sha(b):
@@ -45,7 +45,7 @@ def main():
         made[e['at']:e['at'] + len(now)] = now
     if bytes(made) != ours:
         sys.exit('REFUSED: the data does not give the same file')
-    text = json.dumps({'version': '1.04-M1', 'file': sha(a), 'stock': sha(stock), 'result': sha(ours), 'edits': edits}, indent=1) + '\n'
+    text = json.dumps({'version': '1.04-M2', 'file': sha(a), 'stock': sha(stock), 'result': sha(ours), 'edits': edits}, indent=1) + '\n'
     if '--check' in sys.argv:
         sys.exit(0 if OUT.read_text() == text else 'the data in the repo is not this')
     OUT.write_text(text)

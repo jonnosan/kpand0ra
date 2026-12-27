@@ -1,9 +1,9 @@
-/** KORG's file and ours made from it. Only our own bytes are in this page (patch-1.04-M1.json, by tools/make_patch.py): the owner brings KORG's
+/** KORG's file and ours made from it. Only our own bytes are in this page (patch-1.04-M2.json, by tools/make_patch.py): the owner brings KORG's
  *  file, and every step is checked by SHA-256. Nothing is given out that isn't exactly the file it should be. */
 import { fromHex, same, sha256 } from "./bytes.js";
 import { IMAGE } from "./loader.js";
 import { unzip, ZipError } from "./zip.js";
-import m1 from "./patch-1.04-M1.json";
+import ours from "./patch-1.04-M2.json";
 
 export interface Recipe {
   version: string;
@@ -13,13 +13,13 @@ export interface Recipe {
   result: string;
   edits: readonly { at: number; what: string; was: { at: number; length: number; sha256: string }; now: string }[];
 }
-export const M1: Recipe = m1;
+export const OURS: Recipe = ours;
 export const HEADER = 0x100, FILE_NAME = "KP3Plus.VSB";
 /** The unit's update mode lives in the first 8 KB: never changed. */
 export const UPDATE_MODE = 0x2000;
 
 export type Given = { is: "stock"; image: Uint8Array } | { is: "other"; why: string };
-export async function openFile(bytes: Uint8Array, r: Recipe = M1): Promise<Given> {
+export async function openFile(bytes: Uint8Array, r: Recipe = OURS): Promise<Given> {
   const no = (why: string): Given => ({ is: "other", why });
   let file = bytes;
   if (bytes.length === 0) return no("The file is empty.");
@@ -39,7 +39,7 @@ export async function openFile(bytes: Uint8Array, r: Recipe = M1): Promise<Given
   return image.length === IMAGE && (await sha256(image)) === r.stock ? { is: "stock", image } : no("The page's own data is damaged: load it again.");
 }
 /** Ours from KORG's. */
-export async function build(stock: Uint8Array, r: Recipe = M1): Promise<Uint8Array> {
+export async function build(stock: Uint8Array, r: Recipe = OURS): Promise<Uint8Array> {
   const wrong = () => new Error("The page's own data doesn't fit the file: nothing was made. Load the page again.");
   if (stock.length !== IMAGE || (await sha256(stock)) !== r.stock) throw wrong();
   const out = new Uint8Array(stock);

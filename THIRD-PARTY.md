@@ -19,7 +19,7 @@
 ## KORG's
 
 KORG, KAOSS PAD and KP3+ are KORG's names, used only to say what this page works with. Nothing of their firmware is in the repo or the page:
-`src/patch-1.04-M1.json` holds our own bytes, and for theirs a place, a length and a SHA-256. The owner's copy of their file is changed in the
+`src/patch-1.04-M2.json` holds our own bytes, and for theirs a place, a length and a SHA-256. The owner's copy of their file is changed in the
 owner's browser. The demo unit's firmware is made up. `tests/vectors/loader.json` holds what the KP3+'s update mode answers to messages, and no code of it.
 
 ## Preact's licence

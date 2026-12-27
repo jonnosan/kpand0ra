@@ -116,7 +116,7 @@ def journey(page, tag):
     page.wait_for_selector('#p-deaf')
     page.click('#p-pull')
     page.click('#p-ipl')
-    for way, want in (('practice', 'without kpand0ra'), ('install', 'kpand0ra M1 answers')):
+    for way, want in (('practice', 'without kpand0ra'), ('install', 'kpand0ra M2 answers')):
         if way == 'install':
             page.click('#now-install')
             page.click('#next')
@@ -196,7 +196,7 @@ def real(page):
     page.click('#send')
     page.wait_for_selector('#send-state .good', timeout=60000)
     sent = page.evaluate("window.usbSent.filter((b) => b.length === 1024).map((b) => [...b])")
-    want = json.loads((ROOT / 'src/patch-1.04-M1.json').read_text())['result']
+    want = json.loads((ROOT / 'src/patch-1.04-M2.json').read_text())['result']
     check(hashlib.sha256(bytes(x for b in sent for x in b)).hexdigest() == want, 'what went out over USB is exactly our file')
     page.click('#next')
     page.click('#midi')

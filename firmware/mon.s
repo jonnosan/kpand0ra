@@ -1,5 +1,5 @@
-; KP3+ SysEx monitor, firmware 1.04-M1 (build.py puts it in Korg's stock 1.04). H8S/2215, advanced mode, linked at 0x3EAB0
-; in the free end of the flash. How it is installed: README.md. On one KP3+ since 26 Dec 2026: ping and peek only.
+; KP3+ SysEx add-on, firmware 1.04-M2 (build.py puts it in Korg's stock 1.04). H8S/2215, advanced mode, linked at 0x3EAB0
+; in the free end of the flash. How it is installed: README.md. **M2 has not been on a KP3+**; the part it shares with M1 has, since 26 Dec 2026.
 ;
 ; Request  F0 42 21 72 7F 4C <7-in-8: op, seq, address (4), n (2), data, CRC (2)> F7
 ; Reply    F0 42 21 72 7F 4C <op+0x40> <seq> <address, 5 x 7 bits, LSB first> <n, 3 x 7 bits> <7-in-8 data> F7
@@ -147,6 +147,14 @@ l4:     mov.b   r0l,@KIND:32
         beq     op_poke:16
         cmp.b   #3,r3l
         beq     op_call:16
+        .ifdef  M2
+        cmp.b   #4,r3l
+        beq     op_store:16
+        cmp.b   #5,r3l
+        beq     op_commit:16
+        cmp.b   #6,r3l
+        beq     op_forget:16
+        .endif
         mov.b   r3l,r3l
         bne     bad_op:16
 
@@ -296,6 +304,14 @@ septets:
         bne     septets:16
         rts
 
+        .ifdef  M2
+name:   .ascii  "KP3+M2"
+        .else
 name:   .ascii  "KP3+M1"
+        .endif
 name_end:
         .align  1
+        .ifdef  M2
+        .include "fx.s"
+        .include "starter.inc"          ; the effects chip's part, assembled already
+        .endif

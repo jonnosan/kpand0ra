@@ -4,7 +4,7 @@ import { MidiPorts, midiSupport, requestMidi, type MidiAccessLike } from "../kit
 import { tap, type Port } from "../kit/src/core/port.js";
 import { demoRecipe, demoStock, DemoUnit } from "./demo.js";
 import { describer } from "./describe.js";
-import { build, M1, openFile, type Recipe } from "./firmware.js";
+import { build, openFile, OURS, type Recipe } from "./firmware.js";
 import { flash, identify, trial, type Outcome } from "./flasher.js";
 import { forget, keep, kept } from "./kept.js";
 import { Unit, type Heard } from "./monitor.js";
@@ -56,7 +56,7 @@ export class Model {
   }
   /** KORG's file from the last visit, if this browser kept it. */
   async recall() {
-    const stock = await kept(M1.stock);
+    const stock = await kept(OURS.stock);
     if (!stock) return;
     const ours = await build(stock);
     if (this.demo || this.file.is !== "none") return; // something was chosen meanwhile
@@ -95,7 +95,7 @@ export class Model {
     return stepsOf(this.way);
   }
   get recipe(): Promise<Recipe> {
-    return this.demo ? demoRecipe() : Promise.resolve(M1);
+    return this.demo ? demoRecipe() : Promise.resolve(OURS);
   }
   /** Whether the page may say that this attempt changed nothing. Not more: a reload forgets what an earlier one did. */
   get unhurt() {
@@ -402,6 +402,6 @@ export class Model {
   }
   get firmware(): string {
     const u = this.demo ? "demo unit, " : "";
-    return u + (this.check.is === "ours" ? "1.04-M1" : this.check.is === "original" ? "KORG's own" : this.usb.is === "ready" ? `${this.usb.version}, in update mode` : "not known");
+    return u + (this.check.is === "ours" ? "1.04-M2" : this.check.is === "earlier" ? "1.04-M1" : this.check.is === "other" ? "an add-on this page doesn't know" : this.check.is === "original" ? "KORG's own" : this.usb.is === "ready" ? `${this.usb.version}, in update mode` : "not known");
   }
 }

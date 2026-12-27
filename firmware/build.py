@@ -1,13 +1,17 @@
-"""Builds KP3+ firmware 1.04-M1: KORG's 1.04 with the add-on in mon.s. Reads and writes files only; sends nothing to any device.
+"""Builds KP3+ firmware 1.04-M2: KORG's 1.04 with the add-on in mon.s and fx.s. Reads and writes files only; sends nothing to any device.
 
     python3 build.py KP3Plus.VSB OUTDIR
 
-KP3Plus.VSB is the file in KORG's updater 1.04 (checked by SHA-256). OUTDIR gets KP3Plus-M1.VSB (KORG's 256-byte header, then our image), .bin (the
+KP3Plus.VSB is the file in KORG's updater 1.04 (checked by SHA-256). OUTDIR gets KP3Plus-M2.VSB (KORG's 256-byte header, then our image), .bin (the
 image), mon.lst and build.txt. Nothing is written unless every check passes. The files hold KORG's work: keep them to yourself.
 It needs GNU binutils for h8300-elf (`as`, `ld`, `objdump`, `objcopy`, `nm`) on the PATH, or their folder in H8_BIN.
 
 Changes to the image, and there are no others (checked byte by byte):
   0x12334  8 bytes: a jump to our dispatcher, which handles KORG's own messages as before
+  0x7426   10 bytes: which effects a program has, looked up; a program we lend gets another's
+  0x1ADB8  4 bytes: an effect's code is loaded; for a lent program ours is
+  0x23FE   4 bytes: the end of the main loop; the pad and the tempo are handed to our effect
+  0xCDDC   4 bytes: is FX RELEASE on, when the pad is let go; "no" for an effect with a tail of its own
   0x3EAB0  the add-on, in flash that KORG left empty (0xFF)
   0x3FFFE  one word, so that the image's 16-bit words still sum to 0
 The first 8 KB (vectors and the update mode) must be KORG's: the update mode leaves itself alone then, so a bad build or a power cut can be put right.
@@ -22,9 +26,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VSB_SIZE = 0x40100
 VSB_SHA256 = "3866a47072c37689d8f490a5e8d7bff319dac022deb388d8bda0ee9983e13183"
 IMAGE_SHA256 = "1556b6f9a718393a95eef3d7dc39defd1c9f6e2afaaf244f84c62d3765e0913b"
-RESULT_SHA256 = "3e5cce462cbc13ef6967f3015032b78d8c4ffc308adcc7e7de46dc7640a41610"     # change it with mon.s
+RESULT_SHA256 = "f00ee7ec43e3b9fc2a449b2b1c4c0d16c74b8d416814877da0ce4ee807c52c19"  # change it with the source
 AS, LD, OBJDUMP, OBJCOPY, NM = (os.path.join(os.environ.get('H8_BIN', ''), 'h8300-elf-' + x) for x in ('as', 'ld', 'objdump', 'objcopy', 'nm'))
 HOOK = 0x12334
+# four more places of KORG's code (which bytes stand there is settled by IMAGE_SHA256): this many -> a jsr to ours, then nops
+HOOKS2 = ((0x7426, 10, 'fx_record'), (0x1ADB8, 4, 'fx_load'), (0x23FE, 4, 'fx_pad'), (0xCDDC, 4, 'fx_tail'))
 BASE, END = 0x3EAB0, 0x40000
 SUM_AT = 0x3FFFE
 LOADER_END = 0x2000
@@ -77,7 +83,7 @@ def build(vsb, tmp):
     need(hashlib.sha256(stock).hexdigest() == IMAGE_SHA256, "input image is KORG's 1.04", log)
     need(word_sum(stock) == 0, "stock image's words sum to 0", log)
     obj, elf, binf = (os.path.join(tmp, x) for x in ('mon.o', 'mon.elf', 'mon.bin'))
-    run(AS, '-o', obj, os.path.join(HERE, 'mon.s'))
+    run(AS, '-I', HERE, '--defsym', 'M2=1', '-o', obj, os.path.join(HERE, 'mon.s'))
     run(LD, '-m', 'h8300self', f'-Ttext={BASE:#x}', '-e', 'mon_sub', '-o', elf, obj)
     run(OBJCOPY, '-O', 'binary', elf, binf)
     with open(binf, 'rb') as f:
@@ -90,6 +96,8 @@ def build(vsb, tmp):
     need(set(stock[BASE - 2:END]) == {0xFF}, 'its place is erased flash in stock', log)
     image = bytearray(stock)
     image[HOOK:HOOK + 8] = b'\x5a' + syms['mon_sub'].to_bytes(3, 'big') + bytes(4)
+    for at, n, to in HOOKS2:
+        image[at:at + n] = b'\x5e' + syms[to].to_bytes(3, 'big') + bytes(n - 4)
     image[BASE:BASE + len(code)] = code
     image[SUM_AT:] = bytes(2)
     image[SUM_AT:] = (-word_sum(image) & 0xFFFF).to_bytes(2, 'big')
@@ -98,6 +106,8 @@ def build(vsb, tmp):
     need(len(image) == 0x40000, 'the image is 256 KB', log)
     need(image[:LOADER_END] == stock[:LOADER_END], 'the first 8 KB is stock', log)
     allowed = set(range(HOOK, HOOK + 8)) | set(range(BASE, BASE + len(code))) | {SUM_AT, SUM_AT + 1}
+    for at, n, _ in HOOKS2:
+        allowed |= set(range(at, at + n))
     changed = {i for i in range(len(image)) if image[i] != stock[i]}
     need(changed <= allowed, f'nothing else changed ({len(changed)} bytes differ)', log)
     need(all(image[a:a + 0x200] == stock[a:a + 0x200] for a in KEEP), "the loader's USB helpers are stock", log)
@@ -112,7 +122,7 @@ def main():
         sys.exit(__doc__)
     with open(sys.argv[1], 'rb') as f:
         vsb = f.read()
-    names = ('KP3Plus-M1.VSB', 'KP3Plus-M1.bin', 'mon.lst', 'build.txt')
+    names = ('KP3Plus-M2.VSB', 'KP3Plus-M2.bin', 'mon.lst', 'build.txt')
     for name in names:          # a refused build must not leave an older image behind to be taken for this one
         if os.path.exists(os.path.join(sys.argv[2], name)):
             os.remove(os.path.join(sys.argv[2], name))

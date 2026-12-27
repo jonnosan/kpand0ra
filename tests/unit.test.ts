@@ -3,19 +3,19 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { fromHex, same, sha256, toHex } from "../src/bytes.js";
 import { demoRecipe, demoStock, DemoUnit } from "../src/demo.js";
-import { build, M1, openFile } from "../src/firmware.js";
+import { build, openFile, OURS as RECIPE } from "../src/firmware.js";
 import { crc16, pack7, parseReply, peek, ping, Unit, unpack7 } from "../src/monitor.js";
 import { openUsb, webUsbWire, type UsbDeviceLike } from "../src/wire.js";
 import vectors from "./vectors/monitor.json";
 
-const ZIP = process.env.KP3_ZIP, OURS = process.env.KP3_M1;
+const ZIP = process.env.KP3_ZIP, OURS = process.env.KP3_OURS;
 describe("the firmware file", () => {
   it.skipIf(!ZIP)("KORG's zip becomes, byte for byte, the file our build script makes", async () => {
     const g = await openFile(readFileSync(ZIP as string));
     if (g.is !== "stock") throw new Error(g.why);
     const ours = await build(g.image);
-    expect(await sha256(ours)).toBe(M1.result);
-    if (OURS) expect(createHash("sha256").update(readFileSync(OURS)).digest("hex")).toBe(M1.result);
+    expect(await sha256(ours)).toBe(RECIPE.result);
+    if (OURS) expect(createHash("sha256").update(readFileSync(OURS)).digest("hex")).toBe(RECIPE.result);
     const cut = readFileSync(ZIP as string).subarray(0, 700_000);
     expect(await openFile(cut)).toMatchObject({ is: "other" });
   });
@@ -54,6 +54,11 @@ describe("the add-on's messages", () => {
     expect(await u.compare(ours, () => undefined)).toBeNull();
     d.flash[0x30000] = (d.flash[0x30000] ?? 0) ^ 1;
     expect(await u.compare(ours, () => undefined)).toMatch(/differ, near 192/);
+    d.flash.set(ours);
+    const p = d.port(), old = { ...p, listen: (fn: (m: Uint8Array) => void) => p.listen((m) => { const r = parseReply(m); if (r?.op === 0) (m = m.slice())[m.length - 2] = 0x31; fn(m); }) }, first = new Unit(old, 5);
+    expect((await first.who()).is).toBe("earlier");
+    const third = new Unit({ ...p, listen: (fn) => p.listen((m) => { const r = parseReply(m); if (r?.op === 0) (m = m.slice())[m.length - 2] = 0x33; fn(m); }) }, 5);
+    expect((await third.who()).is).toBe("other");
     await d.switchTo("off");
     expect(await who()).toBe("silent");
   });

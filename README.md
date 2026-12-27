@@ -3,8 +3,8 @@
 Put a small free add-on on a KORG KAOSS PAD KP3+ from the browser, and take it off again: <https://kpand0ra.jamtronix.com>. The add-on lets a computer look inside
 the unit while it plays. Everything can be tried first on a demo unit, with no KP3+.
 
-**Tried on one KP3+ so far** (Windows, 26 Dec 2026): this page brought it from 1.02 to KORG's 1.04, put the add-on on, and read all 256 KB back, the same as the file.
-It has gone back to KORG's 1.04 too. Bringing back a unit that doesn't start any more is UNTESTED ON A UNIT. At your own risk.
+**Tried on one KP3+ so far** (Windows, 26 Dec 2026): this page brought it from 1.02 to KORG's 1.04, put the first add-on (M1) on, and read all 256 KB back, the same as the
+file. It has gone back to KORG's 1.04 too. **The add-on the page puts on now, M2, is UNTESTED ON A UNIT**, and so is bringing back a unit that doesn't start any more. At your own risk.
 
 It works with KORG's firmware 1.04. One with 1.02 can first be brought to KORG's 1.04 by the page itself; older ones need
 KORG's own updater, and the page says how.
@@ -38,7 +38,7 @@ moment may leave it without an update mode.** So that is a way of its own, with 
 | ID | Where | What |
 |---|---|---|
 | F1 | `src/loader.ts`, `src/wire.ts`, `src/flasher.ts` | the update mode's messages, the USB connection, the sending |
-| F2 | `src/firmware.ts`, `src/patch-1.04-M1.json` | our firmware from KORG's file; the data is made by `tools/make_patch.py` |
+| F2 | `src/firmware.ts`, `src/patch-1.04-M2.json` | our firmware from KORG's file; the data is made by `tools/make_patch.py` |
 | F3 | `src/monitor.ts` | asking the add-on over MIDI, and comparing what is on the unit |
 | F4 | `src/demo.ts` | the demo unit. `tests/vectors/loader.json` is what the KP3+'s own update code answered in an emulator, and the demo is held to it |
 | F5 | `src/model.ts`, `src/app.tsx`, `src/views/` | what the page knows and does, and how it is drawn |

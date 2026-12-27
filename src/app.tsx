@@ -31,8 +31,8 @@ export function Page({ app }: { app: Model }) {
     app.go(next);
     document.getElementById(`tab-${next}`)?.focus();
   };
-  const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : app.check.is === "ours" ? "KP3+ with kpand0ra M1" : app.check.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
-  const known = app.usb.is === "ready" || app.check.is === "ours" || app.check.is === "original";
+  const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : app.check.is === "ours" ? "KP3+ with kpand0ra M2" : app.check.is === "earlier" ? "KP3+ with kpand0ra M1" : app.check.is === "other" ? "KP3+ with an add-on this page doesn't know" : app.check.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
+  const known = app.usb.is === "ready" || ["ours", "earlier", "other", "original"].includes(app.check.is);
   return (
     <>
       <header>
