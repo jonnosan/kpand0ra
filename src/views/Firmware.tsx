@@ -211,7 +211,7 @@ export function FirmwareView({ app }: { app: Model }) {
         extra={app.step === "choose" && <button class="small" id="just-ask" disabled={app.busy} onClick={() => app.onlyAsk()}>Only ask which firmware is on it</button>}>
         <Now app={app} />
       </Steps>
-      {!app.held && <section><h2>If something goes wrong</h2><Troubles /></section>}
+      {!app.held && !app.elsewhere && <section><h2>If something goes wrong</h2><Troubles /></section>}
     </>
   );
 }

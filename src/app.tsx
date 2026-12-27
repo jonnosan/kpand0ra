@@ -1,6 +1,7 @@
 /** The frame of the page: the kit's, with the KP3+'s words and views in it. */
 import type { ComponentType } from "preact";
-import { useEffect, useReducer } from "preact/hooks";
+import { useEffect } from "preact/hooks";
+import { useLive } from "jtx-panel-kit/app/live";
 import { Notice, Shell } from "jtx-panel-kit/app/Shell";
 import { LogView } from "jtx-panel-kit/view/LogView";
 import type { Model, Tab } from "./model.js";
@@ -17,8 +18,7 @@ const TABS: readonly { id: Tab; name: string }[] = [{ id: "Start", name: "Start"
 const VIEWS: Record<Tab, ComponentType<{ app: Model }>> = { Start: StartView, Effects: EffectsView, Firmware: FirmwareView, Log: LogTab, Help: HelpView };
 
 export function Page({ app }: { app: Model }) {
-  const [, again] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => app.subscribe(() => again(undefined)), [app]);
+  useLive((again) => app.subscribe(again), [app]);
   useEffect(() => scrollTo(0, 0), [app.tab]);
   const View = VIEWS[app.tab], c = app.check, d = app.demo;
   const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : c.is === "ours" ? "KP3+ with kpand0ra M3" : c.is === "earlier" ? `KP3+ with kpand0ra ${c.name}` : c.is === "other" ? "KP3+ with an add-on this page doesn't know" : c.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
@@ -31,7 +31,8 @@ export function Page({ app }: { app: Model }) {
       notices={<>
         {app.said && <Notice alert>{app.said}</Notice>}
         {(app.send.is === "running" || app.held) && app.tab !== "Firmware" && <Notice id="sending">{app.held ? "Leave the unit's power on, and go back to the tab Firmware." : "The firmware is being sent. Leave this tab open."}</Notice>}
-        {!d && app.hurt && !app.held && app.send.is !== "running" && app.tab !== "Firmware" && <Notice alert id="hurt">Sending a firmware broke off on this computer, and none has gone in whole since: that KP3+ won't start normally. <button class="small" id="mend" onClick={() => app.begin("recover")}>Bring it back</button> <button class="small" id="mended" onClick={() => app.starts()}>It starts normally</button></Notice>}
+        {app.elsewhere && <Notice alert id="other-tab"><b>Another tab of this page is sending a firmware to a KP3+.</b> Leave the unit's power on, and go on in that tab.</Notice>}
+        {!d && app.job.broke && !(app.tab === "Firmware" && (app.way === "recover" || app.send.is === "failed")) && <Notice alert id="hurt">Sending a firmware broke off on this computer, and none has gone in whole since: that KP3+ won't start normally. <button class="small" id="mend" onClick={() => app.begin("recover")}>Bring it back</button> <button class="small" id="mended" onClick={() => void app.starts()}>It starts normally</button></Notice>}
       </>}
       about={() => reportOf(app)} sources={SOURCES} small={<>kpand0ra {__VERSION__}. Not made or endorsed by KORG.</>}>
       <View app={app} />

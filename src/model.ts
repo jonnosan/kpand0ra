@@ -41,7 +41,10 @@ export class Model {
   /** from 1.02 only: the block that must be refused */
   tested: TrialState = { is: "none" };
   /** the firmware on its way, what it left behind, and the browser kept from spoiling it (the kit's) */
-  readonly job = new SendJob({ name: "kpand0ra", blocks: BLOCKS, firstWritten: FIRST_WRITTEN, tell: () => this.tell() });
+  readonly job = new SendJob({ name: "kpand0ra", blocks: BLOCKS, firstWritten: FIRST_WRITTEN, tell: () => this.tell(),
+    // only 1.02's last block leaves a unit whose power must stay on: back to the step that says so
+    restored: () => ((this.way = "raise"), (this.step = "send"), (this.tab = "Firmware"), this.tell()),
+  });
   get send(): SendState {
     return this.job.state;
   }
@@ -65,10 +68,8 @@ export class Model {
     return this.job.hurt;
   }
   /** Its owner says that it starts as usual: what was remembered of a broken attempt is over. */
-  starts() {
-    if (this.busy) return;
-    this.job.runs();
-    this.tell();
+  async starts() {
+    if (!this.busy) await this.job.runs();
   }
   get stopping() {
     return this.job.stopping;
@@ -111,6 +112,10 @@ export class Model {
 
   /** The last block from 1.02 went wrong: the unit may be rewriting its update mode, so nothing here may lead to its power being cut,
    *  until its owner has said what its display shows. */
+  /** another tab of this page is sending to a KP3+: this one keeps still, and must say nothing that leads to its power being cut */
+  get elsewhere() {
+    return !this.demo && this.job.elsewhere;
+  }
   get held() {
     return this.job.held;
   }
@@ -118,7 +123,7 @@ export class Model {
     this.job.release(end);
   }
   get busy() {
-    return this.held || this.send.is === "running" || this.usb.is === "looking" || this.tested.is === "running" || this.check.is === "asking" || this.compared.is === "running" || this.given.is === "running" || this.reading;
+    return this.held || this.elsewhere || this.send.is === "running" || this.usb.is === "looking" || this.tested.is === "running" || this.check.is === "asking" || this.compared.is === "running" || this.given.is === "running" || this.reading;
   }
   get steps() {
     return stepsOf(this.way);
@@ -373,7 +378,7 @@ export class Model {
     const port = this.logged(p), unit = new Unit(port, this.demo ? 60 : 1_000);
     try {
       this.check = await unit.who();
-      if (this.check.is !== "silent") this.job.runs();
+      if (this.check.is !== "silent") await this.job.runs();
       this.met = this.check.is === "ours";
     } catch (e) {
       this.check = { is: "silent" };
