@@ -275,19 +275,19 @@ def ensemble(k):
     k.hp("low2", .0233, "ac0", "ac1")
     k.st("ac0", "rec")
     k.record("rec")
-    k.ld("x", "ac0")                                                      # 0.12 to 2.2 Hz
+    k.ld("x", "ac0")                                                      # 0.35 to 2.4 Hz
     k.mul("x", "ac0")
     k.mul("x", "ac0")
     k.mulk(363, "ac0")
     k.sh(-8, "ac0")
-    k.addstep(.12 / 48000, "ac0")
+    k.addstep(.35 / 48000, "ac0")
     k.st("ac0", "hz")
     k.ld("x", "ac0")
-    k.mulk(-.187, "ac0")
+    k.mulk(-.2, "ac0")
     k.addk(.3, "ac0")
     k.st("ac0", "depth")
     k.sine("fast", "ac0", "ac1", 5.)
-    k.mulk(1, "ac0")                                                      # 8 frames
+    k.mulk(2, "ac0")                                                      # 16 frames
     k.st("ac0", "shake")
     for n in range(3):
         if n:
@@ -303,7 +303,9 @@ def ensemble(k):
         k.tap("v")
         k.ld("v", "ac0")
         k.lp(f"v{n}", .6254, "ac0")
-    k.ld("y", "ac0")
+    k.ld("y", "ac0")                                                      # from 0.4: a tap anywhere is heard
+    k.mulk(.6, "ac0")
+    k.addk(.4, "ac0")
     k.mul("g", "ac0")
     k.st("ac0", "wet")
     for o, v in (("outl", "v0"), ("outr", "v2")):
@@ -311,9 +313,11 @@ def ensemble(k):
         k.sh(-1, "ac0")
         k.addm(v, "ac0")
         k.ld("rec", "ac1")
-        k.mulk(.35, "ac1")
+        k.mulk(.9, "ac1")                                                 # they take the place of the middle, not only join it
         k.reg("sub", "ac1", "ac0")
         k.mul("wet", "ac0")
+        k.mulk(.6, "ac0")
+        k.sh(1, "ac0")
         k.st("ac0", o)
     k.end()
 

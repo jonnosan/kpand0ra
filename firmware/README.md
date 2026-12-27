@@ -4,8 +4,8 @@ What our firmware adds to KORG's 1.04 for the KP3+, and how it is built. KORG's 
 [get from them](https://www.korg.com/us/support/download/software/0/124/3090/). To put it on a KP3+ you need none of this: use
 [the page](https://kpand0ra.jamtronix.com).
 
-**M4 has not been on a KP3+ yet.** It has run in an emulator: over 1,000 messages and 400 checks with made-up SD cards, damaged ones among them. The one before it, M3, has
-been on one since 27 Dec 2026 and took eight effects over USB; it has no names (S6), and its SD card part is untried there.
+**M4 has been on one KP3+ since 27 Dec 2026**, and took eight effects over USB, names and all. Its SD card part (S5) is untried there. In an emulator it has run over 1,000 messages and 400 checks with made-up
+SD cards, damaged ones among them.
 
 | ID | File | What it is |
 |---|---|---|
