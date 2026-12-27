@@ -4,6 +4,7 @@ import type { Port } from "../kit/src/core/port.js";
 import { same, sha256, toHex } from "./bytes.js";
 import { HEADER, OURS, type Recipe } from "./firmware.js";
 import { BLOCK, BLOCKS, HEAD, IMAGE } from "./loader.js";
+import { COMMIT, FACTORY, FORGET, openEffects, PLACES, STORE } from "./effects.js";
 import { crc16, IDENTITY, NAME, pack7, SERVICE, unpack7 } from "./monitor.js";
 import { WireError, type Wire } from "./wire.js";
 
@@ -164,6 +165,11 @@ export class DemoUnit {
   private started = true;
   /** the owner pressed Power and nothing happened */
   ignored = false;
+  /** effects in its big memory, and program + 1 for each place in use */
+  private readonly bank = new Uint8Array(PLACES * 0x800);
+  readonly table = new Uint8Array(PLACES);
+  /** 00.syx, when its card is in */
+  card: Uint8Array | null = null;
   /** @param pause ms for a block, so that it can be watched */
   constructor(private readonly recipe: Recipe, private readonly changed: () => void = () => undefined, private readonly pause = 6) {}
 
@@ -171,6 +177,14 @@ export class DemoUnit {
   has(x: number) {
     if (this.loader) return; // not under its feet
     this.flash[0x205] = x;
+  }
+  /** Our add-on is on it already, for the Effects tab. */
+  carries() {
+    for (const e of this.recipe.edits) this.flash.set(Uint8Array.from(e.now.match(/../g) ?? [], (h) => parseInt(h, 16)), e.at);
+    this.changed();
+  }
+  private get ours() {
+    return this.recipe.edits.every((e) => toHex(this.flash.subarray(e.at, e.at + e.now.length / 2)) === e.now);
   }
   get display(): string {
     return this.power === "off" ? "" : this.power === "update" ? (this.loader?.display ?? "") : this.started ? "Mod.9" : "";
@@ -188,6 +202,8 @@ export class DemoUnit {
     this.power = p;
     this.ignored = false;
     this.loader = p === "update" ? new DemoLoader(this.flash) : null;
+    this.table.fill(0);
+    if (p === "normal" && this.card && this.ours) openEffects(this.card, "card").forEach((e, i) => (this.table[i] = e.program + 1));
     if (p === "normal") this.started = [this.recipe.stock, this.recipe.result].includes(await sha256(this.as104()));
     this.changed();
   }
@@ -241,15 +257,46 @@ export class DemoUnit {
       close: () => ears.clear(),
     };
   }
+  /** Ops 4 to 6 as the add-on does them: the answer's bytes, or a refusal's number, or null for another op. */
+  private effect(op: number, at: number, d: Uint8Array): Uint8Array | number | null {
+    if (op === STORE) {
+      if (d.length !== 64) return 2;
+      if (at % 32 || at >= PLACES * 0x400) return 3;
+      this.table[at >> 10] = 0;
+      this.bank.set(d, at * 2);
+      return new Uint8Array();
+    }
+    if (op === COMMIT) {
+      const [program = 0, many = 0, hi = 0, lo = 0] = d, n = many & 0x7f;
+      if (at >= PLACES || program >= 150) return 3;
+      if (d.length !== 4 || n < 1 || n > 30) return 2;
+      const whole = crc16(this.bank.subarray(at * 0x800, at * 0x800 + n * 64)) === ((hi << 8) | lo);
+      this.table[at] = whole ? program + 1 : 0;
+      return whole ? this.table.slice() : 5;
+    }
+    if (op === FORGET) {
+      if (d.length) return 2;
+      this.table.fill(0);
+      return this.table.slice();
+    }
+    return op > 1 ? 1 : null;
+  }
   private answer(m: Uint8Array): Uint8Array | null {
     if (this.power !== "normal" || !this.started) return null;
     if (same(m, IDENTITY)) return Uint8Array.of(0xf0, 0x7e, 0x0f, 6, 2, 0x42, 0x1a, 1, 0, 0, 0, 2, 0, 1, 0xf7);
-    const ours = this.recipe.edits.every((e) => toHex(this.flash.subarray(e.at, e.at + e.now.length / 2)) === e.now);
-    if (!ours || !same(m.subarray(0, 6), SERVICE)) return null;
+    if (m.length === 9 && m[0] === 0xf0 && m[1] === 0x42 && m[2] === 0x3f && m[5] === 0x1a && m[6] === 0x1c) {
+      const d = new Uint8Array(702), f = FACTORY[m[7] ?? 0];
+      d[0] = f?.program ?? 0;
+      d[6] = f?.depth ?? 0;
+      return Uint8Array.from([0xf0, 0x42, 0x3f, 0, 1, 0x1a, 0x4c, m[7] ?? 0, ...pack7(d), 0xf7]);
+    }
+    if (!this.ours || !same(m.subarray(0, 6), SERVICE)) return null;
     const b = unpack7(m.subarray(6, -1)), [op = 9, seq = 0] = b;
-    if (b.length !== 10 || crc16(b) !== 0 || op > 1) return null;
+    if (b.length < 10 || crc16(b) !== 0) return null;
     const at = new DataView(b.buffer).getUint32(2), n = ((b[6] ?? 0) << 8) | (b[7] ?? 0);
-    const d = op === 0 ? Uint8Array.from(NAME, (c) => c.charCodeAt(0)) : this.flash.slice(at, at + n);
+    const said = this.effect(op, at, b.slice(8, -2));
+    if (typeof said === "number") return Uint8Array.from([...SERVICE, 0x7f, seq, 0, 0, 0, 0, 0, said, 0, 0, 0xf7]);
+    const d = said ?? (op === 0 ? Uint8Array.from(NAME, (c) => c.charCodeAt(0)) : at >= 0x40000 ? this.table.slice() : this.flash.slice(at, at + n));
     const sevens = (v: number, k: number) => Array.from({ length: k }, (_, i) => Math.floor(v / 2 ** (7 * i)) & 0x7f);
     return Uint8Array.from([...SERVICE, op + 0x40, seq, ...sevens(at, 5), ...sevens(d.length, 3), ...pack7(d), 0xf7]);
   }

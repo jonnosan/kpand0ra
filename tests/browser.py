@@ -44,6 +44,14 @@ def check(ok, what):
     bad += not ok
 
 
+def until(page, js):
+    for _ in range(100):
+        if page.evaluate(js):
+            return
+        page.wait_for_timeout(100)
+    raise SystemExit(f'FAIL waited in vain for {js}')
+
+
 def look(page, name):
     wide = page.evaluate('document.documentElement.scrollWidth - innerWidth')
     check(wide <= 0, f'{name}: no sideways scroll ({wide})')
@@ -116,7 +124,7 @@ def journey(page, tag):
     page.wait_for_selector('#p-deaf')
     page.click('#p-pull')
     page.click('#p-ipl')
-    for way, want in (('practice', 'without kpand0ra'), ('install', 'kpand0ra M2 answers')):
+    for way, want in (('practice', 'without kpand0ra'), ('install', 'kpand0ra M3 answers')):
         if way == 'install':
             page.click('#now-install')
             page.click('#next')
@@ -178,6 +186,45 @@ def journey(page, tag):
     page.wait_for_selector('#stock')
 
 
+def effects(page, tag):
+    """The Effects tab on the demo unit: hear, choose, 00.syx, send, back, and the card at switch-on."""
+    page.click('#demo-fx')
+    page.wait_for_selector('#fx-says .good')
+    check(page.locator('.fx').count() == 10 and page.locator('.fx input:checked').count() == 8, 'effects: ten, eight of them ticked')
+    look(page, f'{tag}-effects')
+    page.click('.fx[data-id=sink] .play')
+    until(page, "document.querySelector('audio').currentTime > 0.2")
+    check(page.locator('.play[aria-pressed=true]').count() == 1, 'effects: one is heard')
+    page.click('.fx[data-id=sink] .play')
+    check(page.evaluate("document.querySelector('audio').paused"), 'effects: and stopped')
+    with page.expect_download() as got:
+        page.click('#fx-save')
+    want = json.loads((ROOT / 'tests/vectors/card.json').read_text())
+    check(got.value.suggested_filename == '00.syx' and hashlib.sha256(Path(got.value.path()).read_bytes()).hexdigest() == want['sha256'], 'effects: 00.syx is byte for byte our Python tool\'s')
+    page.click('#fx-give')
+    page.wait_for_selector('#fx-state .good')
+    check('145 Vocoder' in text(page, '#fx-has'), 'effects: the unit has them')
+    page.check('.fx[data-id=tide] input')
+    check('untick 1' in text(page, '#fx-clash') and page.locator('#fx-save').is_disabled() and page.locator('#fx-give').is_disabled(), 'effects: nine are too many')
+    page.uncheck('.fx[data-id=dust] input')
+    page.select_option('.fx[data-id=tide] select', 'p0')
+    check('0 MorphFilt' in text(page, '#fx-clash'), 'effects: nor two in one place')
+    page.select_option('.fx[data-id=tide] select', 'p129')
+    page.click('#fx-back')
+    until(page, "document.querySelector('#fx-state').innerText.includes('effects are back')")
+    page.click('#fx-card')
+    until(page, "document.querySelector('#fx-has')?.innerText.includes('129 HouseBeat')")
+    look(page, f'{tag}-effects-card')
+    page.set_input_files('#fx-pick', {'name': 'bad.syx', 'mimeType': 'application/octet-stream', 'buffer': b'\xf0\x01\xf7'})
+    page.wait_for_selector('.notice')
+    check('Nothing was taken' in text(page, '.notice'), 'effects: a wrong file is refused')
+    page.click('#leave-demo')
+    page.wait_for_selector('#stock')
+    page.click('#tab-Effects')
+    check(page.locator('#fx-give').is_disabled() and page.locator('#fx-save').is_enabled(), 'effects: with no unit only the file can be made')
+    page.click('#tab-Start')
+
+
 def real(page):
     """The owner's own way, with KORG's real zip and the made-up device."""
     page.click('#stock')
@@ -196,7 +243,7 @@ def real(page):
     page.click('#send')
     page.wait_for_selector('#send-state .good', timeout=60000)
     sent = page.evaluate("window.usbSent.filter((b) => b.length === 1024).map((b) => [...b])")
-    want = json.loads((ROOT / 'src/patch-1.04-M2.json').read_text())['result']
+    want = json.loads((ROOT / 'src/patch-1.04-M3.json').read_text())['result']
     check(hashlib.sha256(bytes(x for b in sent for x in b)).hexdigest() == want, 'what went out over USB is exactly our file')
     page.click('#next')
     page.click('#midi')
@@ -230,6 +277,7 @@ def main():
             page.add_init_script(FAKE)
             page.goto(url)
             journey(page, tag)
+            effects(page, tag)
             if ZIP:
                 real(page)
             check(not wrong, f'{tag}: nothing wrong in the console {wrong[:3]}')

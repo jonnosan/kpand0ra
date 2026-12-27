@@ -5,7 +5,7 @@ const version = (JSON.parse(readFileSync(new URL("./package.json", import.meta.u
 
 // The policy goes into the built page only (the dev server needs a websocket). connect-src 'none': once loaded, the page never
 // fetches anything. worker-src 'self': the kit's timer worker, which keeps time in a hidden tab.
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const csp = (): Plugin => ({
   name: "csp-meta",
   apply: "build",

@@ -57,7 +57,7 @@ describe("the add-on's messages", () => {
     d.flash.set(ours);
     const p = d.port(), old = { ...p, listen: (fn: (m: Uint8Array) => void) => p.listen((m) => { const r = parseReply(m); if (r?.op === 0) (m = m.slice())[m.length - 2] = 0x31; fn(m); }) }, first = new Unit(old, 5);
     expect((await first.who()).is).toBe("earlier");
-    const third = new Unit({ ...p, listen: (fn) => p.listen((m) => { const r = parseReply(m); if (r?.op === 0) (m = m.slice())[m.length - 2] = 0x33; fn(m); }) }, 5);
+    const third = new Unit({ ...p, listen: (fn) => p.listen((m) => { const r = parseReply(m); if (r?.op === 0) (m = m.slice())[m.length - 2] = 0x39; fn(m); }) }, 5);
     expect((await third.who()).is).toBe("other");
     await d.switchTo("off");
     expect(await who()).toBe("silent");

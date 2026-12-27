@@ -6,7 +6,7 @@ import { TRIED, type Part } from "../tried.js";
 /** The name, with a zero that has a clear line through it (drawn in style.css, since fonts differ). */
 export const Wordmark = () => <span class="wm" role="img" aria-label="kpand0ra">kpand<i>0</i>ra</span>;
 export const REPO = "jonnosan/kpand0ra";
-export const SOURCES = { firmware: `https://github.com/${REPO}/tree/main/firmware`, page: `https://github.com/${REPO}` };
+export const SOURCES = { firmware: `https://github.com/${REPO}/tree/main/firmware`, page: `https://github.com/${REPO}`, effects: `https://github.com/${REPO}/tree/main/effects` };
 export const reportOf = (app: Model): Report => ({ repo: REPO, page: `kpand0ra ${__VERSION__}`, firmware: app.firmware });
 export const Untested = ({ part }: { part: Part }) => (TRIED[part].unit ? null : <span class="untested">UNTESTED ON A UNIT</span>);
 export const Out = ({ href, children }: { href: string; children: ComponentChildren }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
@@ -19,6 +19,8 @@ export const TROUBLES: readonly [string, string][] = [
   ["The page says it has an older firmware", "It first needs KORG's 1.04. From 1.02 this page can do it: under Firmware, choose “Bring a KP3+ with 1.02 to KORG's 1.04”. Also when that broke off half-way: the unit still says 1.02 then."],
   ["It was found, but doesn't answer", "Something is left over from an update that broke off. Pull the power adapter out, plug it in, and enter update mode again."],
   ["It works, but doesn't answer the page's questions", "It must be on without any keys held. Its MIDI filter SYS.E must be EnA: hold SHIFT and press PROGRAM MEMORY 4 (MIDI FILTER). Both MIDI directions must be connected, or its USB lead. No other program may have the MIDI port."],
+  ["The new effects aren't there after switching on", "Is the file on the card called 00.syx, and outside any folder? Was MUTE held? In the tab Effects, “Ask the unit” says which effects it has."],
+  ["It hangs at switch-on with the card in", "Take the card out and switch on again. A damaged card can do this with KORG's own firmware too: format it in the unit, and copy the file again."],
   ["It shows no IPL at all", "This page can't help any further: the unit needs service."],
 ];
 export const Troubles = () => (

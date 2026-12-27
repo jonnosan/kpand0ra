@@ -4,7 +4,7 @@ What our firmware adds to KORG's 1.04 for the KP3+, and how it is built. KORG's 
 [get from them](https://www.korg.com/us/support/download/software/0/124/3090/). To put it on a KP3+ you need none of this: use
 [the page](https://kpand0ra.jamtronix.com).
 
-**M2 has not been on a KP3+ yet.** It has run in an emulator, over 1,000 messages, damaged ones among them. The first add-on, M1 (ops 0 to 3 only), has been on one since
+**M3 has not been on a KP3+ yet.** It has run in an emulator: over 1,000 messages and 400 checks with made-up SD cards, damaged ones among them. The first add-on, M1 (ops 0 to 3 only), has been on one since
 26 Dec 2026.
 
 | ID | File | What it is |
@@ -12,12 +12,13 @@ What our firmware adds to KORG's 1.04 for the KP3+, and how it is built. KORG's 
 | S1 | [`mon.s`](mon.s) | the messages, and ops 0 to 3 (H8S assembly). Its head says which messages it answers |
 | S2 | [`fx.s`](fx.s) | ops 4 to 6: effects of your own, in place of a program's |
 | S3 | [`starter.inc`](starter.inc) | a small program for the effects chip that fetches such an effect; its listing is in it |
-| S4 | [`build.py`](build.py) | builds the firmware from S1 to S3 (1,966 bytes) and KORG's file, and refuses if anything but seven known places would change |
+| S4 | [`build.py`](build.py) | builds the firmware from S1 to S3 and S5 (2,792 bytes) and KORG's file, and refuses if anything but eight known places would change |
+| S5 | [`card.s`](card.s) | the same effects from `00.syx` on the SD card, at switch-on |
 
     python3 firmware/build.py KP3Plus.VSB OUTDIR
 
 With the source as it stands the image is byte for byte the one the page makes, SHA-256
-`f00ee7ec43e3b9fc2a449b2b1c4c0d16c74b8d416814877da0ce4ee807c52c19`, and the script checks it.
+`b946a07cfb0a37a4d6f4088e36107aa07d8ebf23df060ca3145b2d22db78cd2d`, and the script checks it.
 
 ## What it answers
 
@@ -26,7 +27,7 @@ SysEx, over USB or MIDI leads, while the unit works as usual. Request `F0 42 21 
 
 | ID | Op | Does |
 |---|---|---|
-| O1 | 0 | answers `KP3+M2` |
+| O1 | 0 | answers `KP3+M3` |
 | O2 | 1 | reads 1 to 1,024 bytes of flash or RAM |
 | O3 | 2 | writes 1 to 96 bytes of RAM; flash and the live stack are refused |
 | O4 | 3 | calls a routine. **It can crash the unit**: it runs what it is given |
@@ -42,6 +43,15 @@ O6 and O7 answer with the eight places: program + 1, or 0. Refusals: 1 = unknown
 to use, and when all are forgotten. Don't send while the unit is sampling. An effect that is wrong can freeze the unit or be very loud: monitors down, and switch off to be rid of it. Moving the
 FX RELEASE slider with the pad up cuts the tail of an effect that keeps its own.
 
-The page uses only O1 and O2. Nothing written lasts longer than until the unit is switched off.
+The page uses O1, O2 and O5 to O7. Nothing written lasts longer than until the unit is switched off.
+
+## From the SD card
+
+At switch-on the add-on looks for `00.syx` in the card's root folder, before KORG's own `0.p3a` is loaded. The file is the messages O5 and O6 one after another, 32 KB at most;
+other messages in it are passed over, and a damaged one counts as not there. An effect is put to use only if its CRC is right. Hold MUTE while switching on to leave the card's effects
+alone. The kit in [`effects/`](../effects/) makes such a file, and so does the page.
+
+After a failed read of the card, effects over MIDI may be refused as busy until the next switch-on. With a FAT32 card whose folder chain is damaged into a loop, KORG's own
+start-up never ends, with this add-on or without it: take the card out.
 
 Licence: MIT, for what is in this folder. The file you build holds KORG's work: keep it to yourself.

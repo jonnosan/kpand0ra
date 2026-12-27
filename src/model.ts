@@ -7,10 +7,11 @@ import { describer } from "./describe.js";
 import { build, openFile, OURS, type Recipe } from "./firmware.js";
 import { flash, identify, trial, type Outcome } from "./flasher.js";
 import { forget, keep, kept } from "./kept.js";
+import { cardFile, clash, EFFECTS, FACTORY, openEffects, programOf, type Button, type Effect, type Placed, type Spot } from "./effects.js";
 import { Unit, type Heard } from "./monitor.js";
 import { openUsb, tapWire, usbOf, WireError, type Wire } from "./wire.js";
 
-export type Tab = "Start" | "Firmware" | "Log" | "Help";
+export type Tab = "Start" | "Effects" | "Firmware" | "Log" | "Help";
 export type Way = "practice" | "install" | "back" | "recover" | "raise";
 export type Step = "choose" | "save" | "version" | "file" | "trial" | "mode" | "send" | "check";
 export const stepsOf = (w: Way): readonly Step[] => (w === "recover" ? ["choose", "file", "mode", "send", "check"] : w === "raise" ? ["choose", "save", "file", "trial", "mode", "send", "check"] : ["choose", "save", "version", "file", "mode", "send", "check"]);
@@ -20,6 +21,8 @@ export type UsbState = { is: "none" } | { is: "looking" } | { is: "bad"; why: st
 export type SendState = { is: "none" } | { is: "running"; confirmed: number } | Outcome;
 export type TrialState = { is: "none" } | { is: "running" } | { is: "passed" } | { is: "no"; why: string };
 export type CheckState = { is: "none" } | { is: "asking" } | Heard;
+/** Effects on their way to the unit; "done" and "gone" say what it has now. */
+export type GiveState = { is: "none" } | { is: "running"; done: number; of: number } | { is: "done"; at: string } | { is: "gone" } | { is: "failed"; why: string };
 export type CompareState = { is: "none" } | { is: "running"; done: number } | { is: "same" } | { is: "bad"; why: string };
 
 export class Model {
@@ -36,6 +39,15 @@ export class Model {
   send: SendState = { is: "none" };
   check: CheckState = { is: "none" };
   compared: CompareState = { is: "none" };
+  /** every effect there is to choose: the page's own, then those from its owner's files */
+  effects: readonly Effect[] = EFFECTS;
+  /** where the chosen ones go */
+  spots: ReadonlyMap<string, Spot> = new Map(EFFECTS.slice(0, 8).map((e, i) => [e.id, { button: i }]));
+  /** what the unit's PROGRAM MEMORY buttons hold, or null: not asked, and taken to be as they leave the factory */
+  read: readonly Button[] | null = null;
+  given: GiveState = { is: "none" };
+  /** what the unit said when it was asked which effects it has: programs */
+  has: readonly number[] | null = null;
   /** an attempt broke off after the unit may have begun to erase, and none has ended well since: it won't start normally */
   hurt = false;
   /** the owner has asked to stop, and must say it again */
@@ -89,7 +101,7 @@ export class Model {
     this.tell();
   }
   get busy() {
-    return this.held || this.send.is === "running" || this.usb.is === "looking" || this.tested.is === "running" || this.check.is === "asking" || this.compared.is === "running";
+    return this.held || this.send.is === "running" || this.usb.is === "looking" || this.tested.is === "running" || this.check.is === "asking" || this.compared.is === "running" || this.given.is === "running" || this.reading;
   }
   get steps() {
     return stepsOf(this.way);
@@ -138,6 +150,7 @@ export class Model {
     this.send = { is: "none" };
     this.check = { is: "none" };
     this.compared = { is: "none" };
+    this.stranger();
     this.tell();
   }
   at(step: Step) {
@@ -175,7 +188,7 @@ export class Model {
     this.tell();
   }
 
-  async startDemo() {
+  async startDemo(tab: "Firmware" | "Effects" = "Firmware") {
     if (this.busy) return;
     this.ports?.close();
     this.ports = null;
@@ -188,6 +201,10 @@ export class Model {
     this.saved = false;
     this.shows = "";
     this.begin("practice");
+    if (tab !== "Effects") return;
+    this.demo.carries();
+    this.go(tab);
+    await this.look();
   }
   leaveDemo() {
     if (this.busy) return;
@@ -339,7 +356,7 @@ export class Model {
     this.ports = new MidiPorts(access);
     this.ports.watch((link) => {
       // What the unit answered stays when its port goes: it goes whenever the unit is switched off, as the next step asks. Another port is another unit.
-      if (link === "open" && this.check.is !== "asking" && this.answeredOn !== this.portNames()) this.check = { is: "none" };
+      if (link === "open" && this.check.is !== "asking" && this.answeredOn !== this.portNames()) (this.check = { is: "none" }), this.stranger();
       this.tell();
     });
   }
@@ -393,6 +410,120 @@ export class Model {
     }
     this.tell();
   }
+  /** Whatever is known of a unit is not known of the next one. */
+  private stranger() {
+    this.read = null;
+    this.has = null;
+    if (this.given.is !== "running") this.given = { is: "none" };
+  }
+  get buttons(): readonly Button[] {
+    return this.read ?? FACTORY;
+  }
+  get placed(): Placed[] {
+    return this.effects.flatMap((effect) => {
+      const s = this.spots.get(effect.id);
+      return s ? [{ effect, program: programOf(s, this.buttons) }] : [];
+    });
+  }
+  /** why these can't go together, or "" */
+  get clash(): string {
+    return clash(this.placed);
+  }
+  /** Chosen: it goes on the first button that is free, or, when none is, beside KORG's drums. */
+  want(id: string, on: boolean) {
+    if (this.busy) return;
+    const m = new Map(this.spots), taken = new Set(this.placed.map((p) => p.program));
+    if (on) {
+      const button = this.buttons.findIndex((b) => !taken.has(b.program)), program = Array.from({ length: 21 }, (_, i) => 129 + i).find((n) => !taken.has(n)) ?? 129;
+      m.set(id, button >= 0 ? { button } : { program });
+    } else m.delete(id);
+    this.spots = m;
+    this.given = { is: "none" };
+    this.tell();
+  }
+  put(id: string, spot: Spot) {
+    if (this.busy || !this.spots.has(id)) return;
+    this.spots = new Map(this.spots).set(id, spot);
+    this.given = { is: "none" };
+    this.tell();
+  }
+  /** Effects from a file of somebody's. They keep the programs they were made for. */
+  addFile(bytes: Uint8Array, name: string) {
+    if (this.busy) return;
+    try {
+      const own = openEffects(bytes, name.replace(/\.[^.]*$/, "").slice(0, 24) || "file"), ids = new Set(own.map((p) => p.effect.id));
+      this.effects = [...this.effects.filter((e) => !ids.has(e.id)), ...own.map((p) => p.effect)];
+      this.spots = new Map([...this.spots, ...own.map((p): [string, Spot] => [p.effect.id, { program: p.program }])]);
+      this.said = "";
+    } catch (e) {
+      this.said = (e as Error).message;
+    }
+    this.tell();
+  }
+  card(): Uint8Array {
+    return cardFile(this.placed);
+  }
+
+  reading = false;
+  /** Asks the unit who it is, then, if it has our add-on, what its buttons hold and which effects it has. */
+  async look() {
+    if (this.busy) return;
+    this.stranger();
+    await this.ask();
+    if (this.check.is === "ours") await this.withUnit(async (u) => {
+      this.read = await u.buttons();
+      this.has = (await u.table())?.filter((n) => n >= 0) ?? null;
+    });
+  }
+  private async withUnit(work: (u: Unit) => Promise<void>) {
+    const p = this.midi();
+    if (this.busy || !p) return;
+    this.reading = true;
+    this.tell();
+    const port = this.logged(p), unit = new Unit(port, this.demo ? 60 : 2_000);
+    try {
+      await work(unit);
+    } catch (e) {
+      this.said = (e as Error).message;
+    } finally {
+      unit.close();
+      port.close(); // the log's ear, not the port itself
+      this.reading = false;
+    }
+    this.tell();
+  }
+  /** The chosen effects to the unit, in place of any it has: until it is switched off. */
+  async give() {
+    const all = this.placed;
+    if (this.busy || this.check.is !== "ours" || !this.midi() || !all.length || this.clash) return;
+    this.said = "";
+    await this.withUnit(async (u) => {
+      this.has = null;
+      try {
+        await u.give(all, (done, of) => ((this.given = { is: "running", done, of }), this.tell()));
+        this.given = { is: "done", at: all.map((p) => p.program).join(", ") };
+        this.has = all.map((p) => p.program);
+      } catch (e) {
+        const back = await u.forget().then(() => true, () => false);
+        if (back) this.has = [];
+        this.given = { is: "failed", why: `${(e as Error).message} ${back ? "The unit has KORG's effects again." : "Switch it off and on: KORG's effects come back then."}` };
+      }
+    });
+  }
+  async takeBack() {
+    if (this.busy || this.check.is !== "ours") return;
+    this.said = "";
+    await this.withUnit(async (u) => {
+      try {
+        await u.forget();
+        this.given = { is: "gone" };
+        this.has = [];
+      } catch (e) {
+        this.has = null;
+        this.given = { is: "failed", why: `${(e as Error).message} Switch it off and on: KORG's effects come back then.` };
+      }
+    });
+  }
   stopCompare() {
     this.reader?.abort(new Error("stopped"));
   }
@@ -402,6 +533,6 @@ export class Model {
   }
   get firmware(): string {
     const u = this.demo ? "demo unit, " : "";
-    return u + (this.check.is === "ours" ? "1.04-M2" : this.check.is === "earlier" ? "1.04-M1" : this.check.is === "other" ? "an add-on this page doesn't know" : this.check.is === "original" ? "KORG's own" : this.usb.is === "ready" ? `${this.usb.version}, in update mode` : "not known");
+    return u + (this.check.is === "ours" ? "1.04-M3" : this.check.is === "earlier" ? `1.04-${this.check.name}` : this.check.is === "other" ? "an add-on this page doesn't know" : this.check.is === "original" ? "KORG's own" : this.usb.is === "ready" ? `${this.usb.version}, in update mode` : "not known");
   }
 }

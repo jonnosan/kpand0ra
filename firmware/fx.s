@@ -1,4 +1,4 @@
-; Effects in the big memory (firmware 1.04-M2; included by mon.s when M2 is defined). What it does: README.md.
+; Effects in the big memory (included by mon.s when M2 is defined; with M3 also card.s, effects from the SD card). What it does: README.md.
 ;
 ; op 4 store    address = word offset in the bank, a multiple of 32; data = 64 bytes. The place it falls in is empty from then on
 ; op 5 commit   address = place 0-7; data = program 0-149, pieces of 32 words 1-30 (+ 0x80: the effect keeps its own tail), CRC-16 (2) of those pieces as they are in the bank
@@ -130,7 +130,15 @@ op_commit:
         bhi     bad_len:16
         bsr     canload:16
         bne     bad_busy:16
-        mov.l   @BUF+8:32,er5           ; e5 = program, pieces; r5 = the CRC it should have
+        mov.l   @BUF+8:32,er5
+        .ifdef  M3
+        bsr     take:16
+        bne     bad_end:16
+        bra     again:16
+
+; ---- er4 = place, e5 = program, pieces; r5 = the CRC it should have: the place is in use, Z set; or empty, Z clear. Clobbers er0-er6
+take:
+        .endif
         sub.b   r0l,r0l
         mov.b   r0l,@(TAB:32,er4)
         jsr     @LEND_R:24
@@ -149,7 +157,11 @@ co1:    mov.l   er6,er0
         mov.w   #32,r1
         jsr     @FETCH:24
         bsr     waitend:16
+        .ifdef  M3
+        bne     ta8:16
+        .else
         bne     st2:16
+        .endif
         mov.l   #PIECE,er0
         mov.w   #32,r1
         jsr     @TAKE:24
@@ -178,7 +190,11 @@ co4:    dec.b   r2h
         mov.l   @er7+,er4
         mov.l   @er7+,er3
         cmp.w   r5,e3
+        .ifdef  M3
+        bne     ta9:16
+        .else
         bne     bad_end:16
+        .endif
         mov.w   e5,r0                   ; r0h = program, r0l = pieces
         inc.b   r0h
         sub.l   er1,er1                 ; no other place may have this program
@@ -192,7 +208,15 @@ co6:    inc.b   r1l
         blo     co5
         mov.b   r0l,@(CNT:32,er4)
         mov.b   r0h,@(TAB:32,er4)       ; last: from now on it is there
+        .ifdef  M3
+        sub.b   r0l,r0l
+        rts
+ta8:    jsr     @GIVE:24
+ta9:    mov.b   #1,r0l
+        rts
+        .else
         bra     again
+        .endif
 
 op_forget:
         mov.w   r5,r5
@@ -200,6 +224,9 @@ op_forget:
         sub.l   er0,er0
         mov.l   er0,@TAB:32
         mov.l   er0,@TAB+4:32
+        .ifdef  M3
+        mov.b   r0l,@NOTED:32           ; nor any that still waits
+        .endif
         bsr     canload:16
         bne     table
 again:  mov.b   @PROGRAM:32,r0l         ; the program afresh: GIVE brings back a type's own values, not all of the program's, and a lent
@@ -309,6 +336,12 @@ ft3:    sub.b   r0l,r0l
 ; ---- in place of the main loop's last call (0x23FE, 0x1072C): a lent effect gets the pad's position and the tempo when they change:
 ; DSP words 0x8F0 X, 0x8F1 Y, 0x8F2 BPM x 10, 0x8F4 and 0x8F5 frames in a beat. X and Y stay as they are while they are not known
 fx_pad:
+        .ifdef  M3
+        mov.b   @NOTED:32,r0l
+        beq     fp0
+        bsr     notes:16
+fp0:
+        .endif
         mov.b   @PROGRAM:32,r1l
         bsr     find:16
         beq     fp1
@@ -361,6 +394,9 @@ gn2:    mov.w   @BPM10:32,r2
 gn3:    mov.l   @er7+,er2
         rts
 
+        .ifdef  M3
+        .include "card.s"
+        .endif
         .align  1
 starter: .long  code55                  ; a descriptor as LOADER takes it: address, words
         .word   64

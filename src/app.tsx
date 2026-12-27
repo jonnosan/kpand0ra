@@ -5,6 +5,7 @@ import { LogView } from "../kit/src/view/LogView.js";
 import { Footer } from "../kit/src/view/Links.js";
 import type { Model, Tab } from "./model.js";
 import { reportOf, SOURCES, Wordmark } from "./views/bits.js";
+import { EffectsView } from "./views/Effects.js";
 import { FirmwareView } from "./views/Firmware.js";
 import { HelpView } from "./views/Help.js";
 import { StartView } from "./views/Start.js";
@@ -12,7 +13,7 @@ import { StartView } from "./views/Start.js";
 const LogTab = ({ app }: { app: Model }) => (
   <div class="card kit"><LogView log={app.log} about={() => `kpand0ra ${__VERSION__}, firmware: ${app.firmware}`} report={() => reportOf(app)} what="the unit" /></div>
 );
-const VIEWS: readonly [Tab, ComponentType<{ app: Model }>][] = [["Start", StartView], ["Firmware", FirmwareView], ["Log", LogTab], ["Help", HelpView]];
+const VIEWS: readonly [Tab, ComponentType<{ app: Model }>][] = [["Start", StartView], ["Effects", EffectsView], ["Firmware", FirmwareView], ["Log", LogTab], ["Help", HelpView]];
 
 export function Page({ app }: { app: Model }) {
   const [, again] = useReducer((n: number) => n + 1, 0);
@@ -31,7 +32,7 @@ export function Page({ app }: { app: Model }) {
     app.go(next);
     document.getElementById(`tab-${next}`)?.focus();
   };
-  const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : app.check.is === "ours" ? "KP3+ with kpand0ra M2" : app.check.is === "earlier" ? "KP3+ with kpand0ra M1" : app.check.is === "other" ? "KP3+ with an add-on this page doesn't know" : app.check.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
+  const real = app.usb.is === "ready" ? `KP3+ in update mode, firmware ${app.usb.version}` : app.check.is === "ours" ? "KP3+ with kpand0ra M3" : app.check.is === "earlier" ? `KP3+ with kpand0ra ${app.check.name}` : app.check.is === "other" ? "KP3+ with an add-on this page doesn't know" : app.check.is === "original" ? "KP3+ with KORG's firmware" : "Not connected";
   const known = app.usb.is === "ready" || ["ours", "earlier", "other", "original"].includes(app.check.is);
   return (
     <>
