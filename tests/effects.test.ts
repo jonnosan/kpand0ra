@@ -144,6 +144,9 @@ describe("the tab", () => {
     await m.give();
     expect(m.demo?.table.some((x) => x)).toBe(false);
     m.want("sink", false);
+    m.put("tide", { button: 0 }); // two in one place
+    await m.give();
+    expect([m.given.is, m.demo?.table.some((x) => x)]).toEqual(["none", false]);
     m.put("tide", { button: 2 });
     expect(m.clash).toBe("");
     if (m.demo) m.demo.card = m.card();
