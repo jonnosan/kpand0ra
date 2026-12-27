@@ -294,7 +294,7 @@ def broken(b, url):
     two.wait_for_selector('#other-tab')
     check('power on' in text(two, '#other-tab') and two.locator('#hurt').count() == 0, 'a second tab says to leave the power on, not that something broke')
     two.click('#tab-Firmware')
-    check(two.locator('#next').is_disabled() and two.locator('#troubles').count() == 0, 'and leads nowhere')
+    check(two.locator('#wait').count() == 1 and two.locator('.steps').count() == 0 and two.locator('#troubles').count() == 0, 'and leads nowhere')
     look(two, 'site-other-tab')
     check(two.evaluate("window.usbSent.length") == 0, 'and sends nothing')
     one.close(run_before_unload=False)

@@ -202,6 +202,8 @@ const NOTES: Partial<Record<Step, (app: Model) => string>> = {
 };
 export function FirmwareView({ app }: { app: Model }) {
   const Now = STEPS[app.step];
+  // the notice above says why; no step here may lead to a unit's power being cut meanwhile
+  if (app.elsewhere) return <><h1>Firmware</h1><p id="wait">The steps come back when that tab has finished.</p></>;
   const jumped = (s: Step) => (s === "save" || s === "version" || s === "file") && !!app.lacks(s);
   return (
     <>
@@ -211,7 +213,7 @@ export function FirmwareView({ app }: { app: Model }) {
         extra={app.step === "choose" && <button class="small" id="just-ask" disabled={app.busy} onClick={() => app.onlyAsk()}>Only ask which firmware is on it</button>}>
         <Now app={app} />
       </Steps>
-      {!app.held && !app.elsewhere && <section><h2>If something goes wrong</h2><Troubles /></section>}
+      {!app.held && <section><h2>If something goes wrong</h2><Troubles /></section>}
     </>
   );
 }
