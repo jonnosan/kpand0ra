@@ -5,7 +5,7 @@ the unit. You don't need a KP3+ to start, nor to know the chip.
 
 **Where this stands:** the ten effects in `examples/dub.py` have run on a real KP3+, put into its memory with our own test tools, at five places of the pad each. Seven of them sounded as the
 simulator says (waveforms 0.99 alike, 1 being the same); the others have random or free-running parts that can't be lined up. `first.py` has only been in the simulator, and the add-on that takes effects from
-you (1.04-M4) has put eight of the ten on one. Ensemble was made stronger after that and hasn't been on a unit since. What the simulator can't tell you is at the end.
+you (1.04-M4) has put eight of the ten on one. Ensemble was made stronger after that, and has run on it since. What the simulator can't tell you is at the end.
 
 ## Hear one now
 
