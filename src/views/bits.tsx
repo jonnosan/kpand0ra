@@ -7,7 +7,7 @@ import { TRIED, type Part } from "../tried.js";
 /** The name, with a zero that has a clear line through it (drawn in style.css, since fonts differ). */
 export const Wordmark = () => <span class="wm" role="img" aria-label="kpand0ra">kpand<i>0</i>ra</span>;
 export const REPO = "jonnosan/kpand0ra";
-export const SOURCES = { firmware: `https://github.com/${REPO}/tree/main/firmware`, page: `https://github.com/${REPO}`, effects: `https://github.com/${REPO}/tree/main/effects` };
+export const SOURCES = { firmware: `https://github.com/${REPO}/tree/main/firmware`, page: `https://github.com/${REPO}`, effects: `https://github.com/${REPO}/tree/main/effects`, notes: "https://wiki.jamtronix.com/kp3plus/" };
 export const reportOf = (app: Model): Report => ({ repo: REPO, page: `kpand0ra ${__VERSION__}`, firmware: app.firmware });
 export const Untested = ({ part }: { part: Part }) => <Label of={TRIED[part]}>UNTESTED ON A UNIT</Label>;
 export const Out = ({ href, children }: { href: string; children: ComponentChildren }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
